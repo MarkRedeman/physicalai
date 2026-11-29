@@ -6,6 +6,7 @@ requires-python = ">=3.12, <3.14"
 members = [
     "physicalai",
     "physicalai-mujoco-plugin",
+    "physicalai-opencode-plugin",
     "physicalai-rebot-b601-plugin",
     "physicalai-so101-plugin",
     "physicalai-stararm-plugin",
@@ -1919,6 +1920,9 @@ observer-rerun = [
 plugin-mujoco = [
     { name = "physicalai-mujoco-plugin" },
 ]
+plugin-opencode = [
+    { name = "physicalai-opencode-plugin" },
+]
 plugin-rebot-b601 = [
     { name = "physicalai-rebot-b601-plugin" },
 ]
@@ -1995,6 +1999,7 @@ requires-dist = [
     { name = "openvino", specifier = ">=2026.4.0" },
     { name = "openvino-tokenizers", specifier = ">=2026.4.0.0" },
     { name = "physicalai-mujoco-plugin", marker = "python_full_version >= '3.12' and extra == 'plugin-mujoco'", editable = "plugins/robots/physicalai-mujoco-plugin" },
+    { name = "physicalai-opencode-plugin", marker = "python_full_version >= '3.12' and extra == 'plugin-opencode'", editable = "plugins/physicalai-opencode-plugin" },
     { name = "physicalai-rebot-b601-plugin", marker = "python_full_version >= '3.12' and extra == 'plugin-rebot-b601'", editable = "plugins/robots/physicalai-rebot-b601-plugin" },
     { name = "physicalai-so101-plugin", marker = "python_full_version >= '3.12' and python_full_version < '3.14' and extra == 'plugin-so101'", editable = "plugins/robots/physicalai-so101-plugin" },
     { name = "physicalai-so101-plugin", marker = "python_full_version >= '3.12' and python_full_version < '3.14' and extra == 'robots'", editable = "plugins/robots/physicalai-so101-plugin" },
@@ -2020,7 +2025,7 @@ requires-dist = [
     { name = "transformers", specifier = ">=5.22.0,<5.23.0" },
     { name = "typing-extensions", specifier = ">=4.5" },
 ]
-provides-extras = ["abb", "basler", "capture", "franka", "genicam", "notebooks", "observer-rerun", "plugin-mujoco", "plugin-rebot-b601", "plugin-so101", "plugin-stararm", "plugin-trossen", "realsense", "robots", "so101", "tests", "transport", "trossen", "ur"]
+provides-extras = ["abb", "basler", "capture", "franka", "genicam", "notebooks", "observer-rerun", "plugin-mujoco", "plugin-opencode", "plugin-rebot-b601", "plugin-so101", "plugin-stararm", "plugin-trossen", "realsense", "robots", "so101", "tests", "transport", "trossen", "ur"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2078,6 +2083,39 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'tests'" },
     { name = "pytest-asyncio", marker = "extra == 'tests'" },
+    { name = "uvicorn", specifier = ">=0.30" },
+    { name = "websockets", specifier = ">=13.0" },
+]
+provides-extras = ["tests"]
+
+[[package]]
+name = "physicalai-opencode-plugin"
+source = { editable = "plugins/physicalai-opencode-plugin" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "loguru" },
+    { name = "numpy" },
+    { name = "physicalai", extra = ["transport"] },
+    { name = "pydantic" },
+    { name = "uvicorn" },
+    { name = "websockets" },
+]
+
+[package.optional-dependencies]
+tests = [
+    { name = "httpx" },
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "httpx", marker = "extra == 'tests'", specifier = ">=0.27" },
+    { name = "loguru", specifier = ">=0.7" },
+    { name = "numpy", specifier = ">=1.24" },
+    { name = "physicalai", extras = ["transport"], editable = "." },
+    { name = "pydantic", specifier = ">=2.0" },
+    { name = "pytest", marker = "extra == 'tests'" },
     { name = "uvicorn", specifier = ">=0.30" },
     { name = "websockets", specifier = ">=13.0" },
 ]

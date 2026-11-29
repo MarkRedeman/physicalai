@@ -1,0 +1,16 @@
+{
+  "name": "opencode-physicalai-plugin",
+  "version": "0.1.0",
+  "description": "OpenCode plugin for Physical AI Runtime: agent tools and live dashboard for robots and cameras",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./ts/index.ts"
+  },
+  "files": [
+    "ts"
+  ],
+  "dependencies": {
+    "@opencode/plugin": "latest"
+  }
+}

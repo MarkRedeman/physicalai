@@ -3,11 +3,16 @@ requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [tool.uv.workspace]
-members = ["plugins/physicalai-studio-plugin", "plugins/robots/*"]
+members = [
+    "plugins/physicalai-studio-plugin",
+    "plugins/physicalai-opencode-plugin",
+    "plugins/robots/*",
+]
 exclude = ["plugins/robots/physicalai-lerobot-plugin"]
 
 [tool.uv.sources]
 physicalai = { workspace = true }
+physicalai-opencode-plugin = { workspace = true }
 physicalai-studio-plugin = { workspace = true }
 physicalai-mujoco-plugin = { workspace = true }
 physicalai-rebot-b601-plugin = { workspace = true }
@@ -89,6 +94,7 @@ robots = [
 # physicalai-lerobot-plugin is left out: it pulls in torch and downgrades shared
 # dependencies such as OpenCV.
 plugin-mujoco = ["physicalai-mujoco-plugin; python_version >= '3.12'"]
+plugin-opencode = ["physicalai-opencode-plugin; python_version >= '3.12'"]
 plugin-rebot-b601 = ["physicalai-rebot-b601-plugin; python_version >= '3.12'"]
 plugin-stararm = ["physicalai-stararm-plugin; python_version >= '3.12'"]
 plugin-so101 = ["physicalai-so101-plugin; python_version >= '3.12' and python_version < '3.14'"]
@@ -132,6 +138,7 @@ python-version = "3.11"
 search-path = [
     "src",
     "plugins/physicalai-studio-plugin/src",
+    "plugins/physicalai-opencode-plugin/src",
     "plugins/robots/physicalai-mujoco-plugin/src",
 ]
 project-includes = [
@@ -139,6 +146,8 @@ project-includes = [
     "tests",
     "plugins/physicalai-studio-plugin/src",
     "plugins/physicalai-studio-plugin/tests",
+    "plugins/physicalai-opencode-plugin/src",
+    "plugins/physicalai-opencode-plugin/tests",
     "plugins/robots/physicalai-mujoco-plugin/src",
 ]
 ignore-missing-imports = ["*"]

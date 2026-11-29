@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Physical AI — Live</title>
+    <script src="/uplot.min.js"></script>
+    <style>
+      :root {
+        --bg: #0d1117;
+        --panel: #161b22;
+        --border: #30363d;
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --accent: #4493f8;
+        --ok: #3fb950;
+        --warn: #d29922;
+        --bad: #f85149;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 0;
+        background: var(--bg);
+        z-index: 10;
+      }
+      header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+      .pill.ok .dot { background: var(--ok); }
+      main { padding: 20px; max-width: 1400px; margin: 0 auto; }
+      h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 24px 0 10px; }
+      .empty { color: var(--muted); font-style: italic; padding: 12px 0; }
+      .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 16px; }
+      .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+      .card-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+      .card-head .name { font-weight: 600; }
+      .card-head .detail { color: var(--muted); font-size: 12px; flex: 1; }
+      .badge { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+      .badge.ok { color: var(--ok); border-color: var(--ok); }
+      .badge.bad { color: var(--bad); border-color: var(--bad); }
+      .chart { padding: 8px; }
+      .meta { display: flex; gap: 16px; padding: 6px 14px 12px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+      .tile { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+      .tile .cam { aspect-ratio: 4 / 3; background: #010409; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+      .tile img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .tile .card-head { border-top: 1px solid var(--border); border-bottom: none; }
+      .tile a.snapshot { color: var(--accent); font-size: 12px; text-decoration: none; }
+      .tile a.snapshot:hover { text-decoration: underline; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Physical AI — Live</h1>
+      <span id="health" class="pill"><span class="dot"></span><span id="health-text">connecting…</span></span>
+    </header>
+    <main>
+      <h2>Robots</h2>
+      <div id="robots" class="cards"><span class="empty">no robots reachable (is <code>physicalai robot serve</code> running?)</span></div>
+      <h2>Cameras</h2>
+      <div id="cameras" class="grid"><span class="empty">discovering cameras…</span></div>
+    </main>
+
+    <script>
+      "use strict";
+      const POLL_MS = 5000;
+      const WINDOW_S = 60;
+      const COLORS = ["#4493f8", "#3fb950", "#d29922", "#f85149", "#ab7df8", "#39c5cf", "#e3b341", "#f778ba"];
+
+      const $ = (sel) => document.querySelector(sel);
+      const robotsEl = $("#robots");
+      const camerasEl = $("#cameras");
+      const robots = new Map(); // name -> { card, plot, samples, jointNames, ws }
+
+      function fmtAge(age) {
+        if (age == null) return "no samples yet";
+        if (age < 1) return `${Math.round(age * 1000)} ms ago`;
+        if (age < 90) return `${age.toFixed(1)} s ago`;
+        return `${Math.round(age)} s ago`;
+      }
+
+      function badge(connected) {
+        return `<span class="badge ${connected ? "ok" : "bad"}">${connected ? "live" : "offline"}</span>`;
+      }
+
+      // ── health ──────────────────────────────────────────────────────────
+      async function pollHealth() {
+        try {
+          const res = await fetch("/api/health", { cache: "no-store" });
+          $("#health").classList.toggle("ok", res.ok);
+          $("#health-text").textContent = res.ok ? "bridge connected" : "bridge error";
+        } catch {
+          $("#health").classList.remove("ok");
+          $("#health-text").textContent = "bridge unreachable";
+        }
+      }
+
+      // ── robots ──────────────────────────────────────────────────────────
+      async function pollRobots() {
+        let list;
+        try {
+          list = (await (await fetch("/api/robots", { cache: "no-store" })).json()).robots;
+        } catch {
+          return;
+        }
+        const seen = new Set(list.map((r) => r.name));
+        for (const name of [...robots.keys()]) if (!seen.has(name)) removeRobot(name);
+        if (list.length === 0) {
+          robotsEl.innerHTML = `<span class="empty">no robots reachable (is <code>physicalai robot serve</code> running?)</span>`;
+          return;
+        }
+        for (const robot of list) upsertRobot(robot);
+      }
+
+      function removeRobot(name) {
+        const entry = robots.get(name);
+        if (!entry) return;
+        if (entry.ws) entry.ws.close();
+        entry.card.remove();
+        robots.delete(name);
+        if (robots.size === 0) {
+          robotsEl.innerHTML = `<span class="empty">no robots reachable (is <code>physicalai robot serve</code> running?)</span>`;
+        }
+      }
+
+      function upsertRobot(robot) {
+        let entry = robots.get(robot.name);
+        if (!entry) {
+          entry = { card: buildRobotCard(robot), samples: [], jointNames: robot.joint_names || [], plot: null, ws: null };
+          robots.set(robot.name, entry);
+          robotsEl.querySelector(".empty")?.remove();
+          robotsEl.appendChild(entry.card);
+          openRobotWs(robot.name, entry);
+        }
+        const klass = robot.metadata?.robot_class || robot.metadata?.class_path || "";
+        entry.card.querySelector(".detail").textContent = [klass, `${(robot.joint_names || entry.jointNames || []).length} joints`].filter(Boolean).join(" · ");
+        entry.card.querySelector(".age").textContent = fmtAge(robot.last_sample_age);
+        const live = entry.card.querySelector(".badge");
+        if (live) {
+          live.className = `badge ${robot.connected ? "ok" : "bad"}`;
+          live.textContent = robot.connected ? "live" : "offline";
+        }
+        if (robot.joint_names && robot.joint_names.length && entry.plot) entry.plot.redraw();
+      }
+
+      function buildRobotCard(robot) {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="card-head">
+            <span class="name">${robot.name}</span>
+            <span class="detail"></span>
+            ${badge(robot.connected)}
+            <span class="age"></span>
+          </div>
+          <div class="chart"></div>
+          <div class="meta"></div>`;
+        return card;
+      }
+
+      function openRobotWs(name, entry) {
+        const ws = new WebSocket(`ws://${location.host}/ws/robots/${encodeURIComponent(name)}/state`);
+        entry.ws = ws;
+        ws.onmessage = (event) => {
+          const sample = JSON.parse(event.data);
+          entry.samples.push(sample);
+          const cutoff = sample.t - WINDOW_S;
+          while (entry.samples.length && entry.samples[0].t < cutoff) entry.samples.shift();
+        };
+        ws.onclose = () => setTimeout(() => openRobotWs(name, entry), 2000);
+      }
+
+      function renderRobotPlots() {
+        for (const [name, entry] of robots) {
+          if (entry.samples.length < 2) continue;
+          const jointNames = entry.jointNames.length
+            ? entry.jointNames
+            : entry.samples[0].positions.map((_, i) => `j${i}`);
+          const xs = entry.samples.map((s) => s.t);
+          const ys = jointNames.map((_, j) => entry.samples.map((s) => s.positions[j] ?? null));
+          if (!entry.plot) {
+            const container = entry.card.querySelector(".chart");
+            const opts = {
+              width: container.clientWidth - 16,
+              height: 220,
+              series: [
+                {},
+                ...jointNames.map((label, i) => ({
+                  label,
+                  stroke: COLORS[i % COLORS.length],
+                  width: 1.5,
+                })),
+              ],
+              axes: [
+                { stroke: "#8b949e", grid: { stroke: "#21262d" }, ticks: { stroke: "#30363d" } },
+                { stroke: "#8b949e", grid: { stroke: "#21262d" }, ticks: { stroke: "#30363d" } },
+              ],
+              legend: { show: true, live: false },
+            };
+            entry.plot = new uPlot(opts, [xs, ...ys], container);
+            const meta = entry.card.querySelector(".meta");
+            meta.textContent = `${jointNames.length} joints · ${WINDOW_S} s window`;
+          } else {
+            entry.plot.setData([xs, ...ys]);
+          }
+        }
+      }
+
+      // ── cameras ─────────────────────────────────────────────────────────
+      async function pollCameras() {
+        let list;
+        try {
+          list = (await (await fetch("/api/cameras", { cache: "no-store" })).json());
+        } catch {
+          return;
+        }
+        camerasEl.innerHTML = "";
+        if (list.length === 0) {
+          camerasEl.innerHTML = `<span class="empty">no cameras found</span>`;
+          return;
+        }
+        for (const cam of list) camerasEl.appendChild(buildCameraTile(cam));
+      }
+
+      function buildCameraTile(cam) {
+        const id = encodeURIComponent(cam.camera_id);
+        const tile = document.createElement("div");
+        tile.className = "tile";
+        tile.innerHTML = `
+          <div class="cam"><img src="/api/cameras/stream.mjpeg?camera_id=${id}" alt="camera feed" loading="lazy" /></div>
+          <div class="card-head">
+            <span class="name">${cam.name || cam.device_id}</span>
+            <span class="detail">${cam.camera_type}${cam.model ? " · " + cam.model : ""}</span>
+            <a class="snapshot" href="/api/cameras/snapshot?camera_id=${id}" download="snapshot.jpg">snapshot</a>
+          </div>`;
+        const img = tile.querySelector("img");
+        img.onerror = () => {
+          img.replaceWith(Object.assign(document.createElement("span"), { textContent: "feed unavailable" }));
+        };
+        return tile;
+      }
+
+      // ── boot ────────────────────────────────────────────────────────────
+      pollHealth();
+      pollRobots();
+      pollCameras();
+      setInterval(pollHealth, POLL_MS);
+      setInterval(pollRobots, POLL_MS);
+      setInterval(pollCameras, POLL_MS);
+      setInterval(renderRobotPlots, 100);
+      window.addEventListener("resize", () => {
+        for (const entry of robots.values()) {
+          if (entry.plot) {
+            entry.plot.setSize({ width: entry.card.querySelector(".chart").clientWidth - 16, height: 220 });
+          }
+        }
+      });
+    </script>
+  </body>
+</html>
