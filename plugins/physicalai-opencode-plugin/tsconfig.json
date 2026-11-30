@@ -6,7 +6,10 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js"
   },
-  "include": ["ts/**/*.ts"]
+  "include": ["ts/**/*.ts", "gui/**/*.tsx", "vite.config.ts"]
 }

@@ -33,6 +33,38 @@ Open `http://127.0.0.1:8731/` (or call `pai_dashboard`):
   connection status,
 - one video tile per discovered camera (MJPEG) with a snapshot link.
 
+## OpenCode Desktop panel
+
+The plugin ships a GUI part (`./gui-experimental`, built from `gui/index.tsx`):
+a side panel with one tab of live joint graphs per robot and one tab of live
+camera tiles. It talks to the server part over the plugin's RPC contract
+(`opencode-physicalai-plugin/rpc`), which proxies the bridge and relays live
+state samples.
+
+The panel loads the prebuilt `dist/gui-experimental.cjs`, which is committed.
+After changing `gui/` or `ts/`, rebuild it:
+
+```sh
+cd plugins/physicalai-opencode-plugin
+bun install
+bun run build        # or: bun run watch
+```
+
+Desktop loads GUI entries from the plugins in the **global**
+`~/.config/opencode/opencode.json(c)`, so add the plugin there to see the panel
+in every window:
+
+```jsonc
+{
+  "plugins": [
+    { "package": "/absolute/path/to/plugins/physicalai-opencode-plugin" },
+  ],
+}
+```
+
+Open the panel with the command palette ("Open Physical AI panel"), the side
+region's **+** menu, or the `/pai` command.
+
 ## Setup
 
 From the repository root:
