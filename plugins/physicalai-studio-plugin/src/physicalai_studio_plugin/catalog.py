@@ -7,10 +7,12 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Generic, Literal, Protocol, TypeVar
 
 from pydantic import BaseModel
 
+from physicalai.capture import Camera as PhysicalAICamera
 from physicalai.robot.interface import Robot as PhysicalAIRobot
 
 from .factory import CatalogRobotFactory
@@ -40,6 +42,31 @@ _PayloadT = TypeVar("_PayloadT", bound=BaseModel)
 _PayloadModelT = type[_PayloadT]
 
 
+class CameraClaimPolicy(StrEnum):
+    """Physical-source ownership policy for a catalog camera."""
+
+    SHARED_MATCHING_SETTINGS = "shared_matching_settings"
+    EXCLUSIVE = "exclusive"
+    SHARED_SOURCE_MULTI_VIEW = "shared_source_multi_view"
+
+
+@dataclass(frozen=True)
+class CameraDeviceInfo:
+    """A device discovered by a camera catalog probe."""
+
+    fingerprint: dict[str, object]
+    hardware_name: str
+
+
+@dataclass(frozen=True)
+class CameraFormat:
+    """One supported camera stream profile."""
+
+    width: int
+    height: int
+    fps: int
+
+
 class PayloadContainer(Protocol[_PayloadT]):
     """Object with a typed ``payload`` attribute."""
 
@@ -57,8 +84,45 @@ class CatalogRobot(PayloadContainer[_PayloadT], Protocol[_PayloadT]):
     type: str
 
 
+class CatalogCamera(PayloadContainer[_PayloadT], Protocol[_PayloadT]):
+    """Typed camera descriptor passed to catalog camera builders.
+
+    Studio builds the concrete model dynamically per registered camera type, so
+    builders must consume ``payload`` rather than depend on a Studio-internal
+    model class.
+    """
+
+    type: str
+    fingerprint: dict[str, object]
+
+
+class CatalogCameraFactory(Protocol):
+    """Optional services provided to catalog camera builders."""
+
+
+class CameraProbe(Protocol[_PayloadT]):
+    """Discovery and format operations supplied by a camera plugin."""
+
+    async def discover(self, *, only_usable: bool = True) -> list[CameraDeviceInfo]:
+        """Discover devices without capture streams; false includes devices in use."""
+        ...
+
+    async def query_formats(
+        self,
+        fingerprint: dict[str, object],
+        payload: _PayloadT | None = None,
+    ) -> list[CameraFormat]:
+        """Return available stream profiles for one selected device."""
+        ...
+
+    async def is_online(self, fingerprint: dict[str, object], payload: _PayloadT) -> bool:
+        """Report whether the selected device remains online."""
+        ...
+
+
 _RobotT = TypeVar("_RobotT", bound=CatalogRobot[Any])
 _FactoryT = TypeVar("_FactoryT", bound=CatalogRobotFactory)
+_CameraT = TypeVar("_CameraT", bound=CatalogCamera[Any])
 
 
 BuildRobotCallable = Callable[[_RobotT, _FactoryT], Awaitable[PhysicalAIRobot]]
@@ -71,6 +135,15 @@ The driver's class must therefore be decorated with
 ``physicalai.config.export_config``, because Studio exports it with
 ``Config.from_instance()`` to hand the owner a construction recipe. An undecorated class
 fails the build with ``ConfigError``.
+"""
+
+
+BuildCameraCallable = Callable[[_CameraT, CatalogCameraFactory], Awaitable[PhysicalAICamera]]
+"""Builds a physicalai camera for one camera type.
+
+Return the plain camera driver (for example ``physicalai.capture.UVCCamera``),
+not a ``SharedCamera``. Studio owns the publisher process and wraps the driver
+for shared camera transport.
 """
 
 
@@ -97,9 +170,36 @@ class RobotCatalogDefinition(Generic[_PayloadT]):
     """How Studio starts the simulation a simulated robot type attaches to; ``None`` for real robots."""
 
 
+@dataclass
+class CameraCatalogDefinition(Generic[_PayloadT]):
+    """Complete definition of a plugin camera type for Studio registration."""
+
+    type: str
+    display_name: str
+    camera_builder: BuildCameraCallable | None = None
+    camera_payload: _PayloadModelT | None = None
+    probe: CameraProbe[_PayloadT] | None = None
+    claim_policy: CameraClaimPolicy = CameraClaimPolicy.SHARED_MATCHING_SETTINGS
+
+
 class RobotCatalogRegistry(Protocol):
     """Registry interface used by plugin entry points to add robot definitions."""
 
     def register_robot(self, definition: RobotCatalogDefinition) -> None:
         """Register one robot catalog definition with Studio."""
         ...
+
+
+class CameraCatalogRegistry(Protocol):
+    """Registry interface used by plugin entry points to add camera definitions."""
+
+    def register_camera(self, definition: CameraCatalogDefinition) -> None:
+        """Register one camera catalog definition with Studio."""
+        ...
+
+
+class CatalogRegistry(RobotCatalogRegistry, CameraCatalogRegistry, Protocol):
+    """Full Studio catalog registry exposed to plugins registering both kinds."""
+
+
+StudioCatalogRegistry = CatalogRegistry
