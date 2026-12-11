@@ -15,6 +15,7 @@ from physicalai.capture import Camera
 from physicalai.config._export import resolve_public_class_path
 
 BACKENDS = [
+    ("ip", "physicalai_ip_camera_plugin", "IPCamera"),
     ("realsense", "physicalai_realsense_plugin", "RealSenseCamera"),
 ]
 

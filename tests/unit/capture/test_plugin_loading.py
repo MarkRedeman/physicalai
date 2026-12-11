@@ -27,7 +27,7 @@ class BlockOptionalImports(importlib.abc.MetaPathFinder):
 
 sys.meta_path.insert(0, BlockOptionalImports())
 import physicalai.capture
-for backend in ('realsense',):
+for backend in ('ip', 'realsense'):
     importlib.import_module(f'physicalai.capture.cameras.{backend}')
 """
     subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, text=True)

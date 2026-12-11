@@ -9,6 +9,7 @@ Camera drivers and their SDK dependencies live in optional camera plugins under
 
 | Backend | Runtime extra | Plugin package |
 | --- | --- | --- |
+| IP | `physicalai[ip]` | `physicalai-ip-camera-plugin` |
 | RealSense | `physicalai[realsense]` | `physicalai-realsense-plugin` |
 
 `physicalai[capture]` installs UVC, IP,

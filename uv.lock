@@ -11,6 +11,7 @@ resolution-markers = [
 [manifest]
 members = [
     "physicalai",
+    "physicalai-ip-camera-plugin",
     "physicalai-mujoco-plugin",
     "physicalai-realsense-plugin",
     "physicalai-rebot-b601-plugin",
@@ -1908,8 +1909,12 @@ capture = [
     { name = "iceoryx2" },
     { name = "msgpack" },
     { name = "opencv-python-headless" },
+    { name = "physicalai-ip-camera-plugin" },
     { name = "physicalai-realsense-plugin" },
     { name = "pypylon" },
+]
+ip = [
+    { name = "physicalai-ip-camera-plugin" },
 ]
 notebooks = [
     { name = "ipykernel" },
@@ -1921,6 +1926,9 @@ notebooks = [
 observer-rerun = [
     { name = "psutil" },
     { name = "rerun-sdk" },
+]
+plugin-ip = [
+    { name = "physicalai-ip-camera-plugin" },
 ]
 plugin-mujoco = [
     { name = "physicalai-mujoco-plugin" },
@@ -2002,6 +2010,9 @@ requires-dist = [
     { name = "opencv-python-headless", marker = "extra == 'capture'" },
     { name = "openvino", specifier = ">=2026.5.0" },
     { name = "openvino-tokenizers", specifier = ">=2026.5.0.0" },
+    { name = "physicalai-ip-camera-plugin", marker = "python_full_version >= '3.12' and extra == 'capture'", editable = "plugins/cameras/physicalai-ip-camera-plugin" },
+    { name = "physicalai-ip-camera-plugin", marker = "python_full_version >= '3.12' and extra == 'ip'", editable = "plugins/cameras/physicalai-ip-camera-plugin" },
+    { name = "physicalai-ip-camera-plugin", marker = "python_full_version >= '3.12' and extra == 'plugin-ip'", editable = "plugins/cameras/physicalai-ip-camera-plugin" },
     { name = "physicalai-mujoco-plugin", marker = "python_full_version >= '3.12' and extra == 'plugin-mujoco'", editable = "plugins/robots/physicalai-mujoco-plugin" },
     { name = "physicalai-realsense-plugin", marker = "python_full_version >= '3.12' and extra == 'capture'", editable = "plugins/cameras/physicalai-realsense-plugin" },
     { name = "physicalai-realsense-plugin", marker = "python_full_version >= '3.12' and extra == 'plugin-realsense'", editable = "plugins/cameras/physicalai-realsense-plugin" },
@@ -2027,7 +2038,7 @@ requires-dist = [
     { name = "transformers", specifier = ">=5.22.0,<5.23.0" },
     { name = "typing-extensions", specifier = ">=4.5" },
 ]
-provides-extras = ["abb", "basler", "capture", "franka", "genicam", "notebooks", "observer-rerun", "plugin-mujoco", "plugin-realsense", "plugin-rebot-b601", "plugin-so101", "plugin-stararm", "plugin-trossen", "realsense", "robots", "so101", "tests", "transport", "trossen", "ur"]
+provides-extras = ["abb", "basler", "capture", "franka", "genicam", "ip", "notebooks", "observer-rerun", "plugin-ip", "plugin-mujoco", "plugin-realsense", "plugin-rebot-b601", "plugin-so101", "plugin-stararm", "plugin-trossen", "realsense", "robots", "so101", "tests", "transport", "trossen", "ur"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2044,6 +2055,33 @@ docs = [
 ]
 
 [[package]]
+name = "physicalai-ip-camera-plugin"
+source = { editable = "plugins/cameras/physicalai-ip-camera-plugin" }
+dependencies = [
+    { name = "loguru" },
+    { name = "opencv-python-headless" },
+    { name = "physicalai" },
+    { name = "physicalai-studio-plugin" },
+    { name = "pydantic" },
+]
+
+[package.optional-dependencies]
+tests = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "loguru", specifier = ">=0.7" },
+    { name = "opencv-python-headless" },
+    { name = "physicalai", editable = "." },
+    { name = "physicalai-studio-plugin", editable = "plugins/physicalai-studio-plugin" },
+    { name = "pydantic", specifier = ">=2.0" },
+    { name = "pytest", marker = "extra == 'tests'" },
+]
+provides-extras = ["tests"]
+
+[[package]]
 name = "physicalai-mujoco-plugin"
 source = { editable = "plugins/robots/physicalai-mujoco-plugin" }
 dependencies = [
@@ -2056,6 +2094,7 @@ dependencies = [
     { name = "numpy" },
     { name = "opencv-python-headless" },
     { name = "physicalai", extra = ["transport"] },
+    { name = "physicalai-ip-camera-plugin" },
     { name = "physicalai-studio-plugin" },
     { name = "pydantic" },
     { name = "uvicorn" },
@@ -2081,6 +2120,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.24" },
     { name = "opencv-python-headless", specifier = ">=4.10" },
     { name = "physicalai", extras = ["transport"], editable = "." },
+    { name = "physicalai-ip-camera-plugin", editable = "plugins/cameras/physicalai-ip-camera-plugin" },
     { name = "physicalai-studio-plugin", editable = "plugins/physicalai-studio-plugin" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'tests'" },

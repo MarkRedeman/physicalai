@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from types import ModuleType
 
 _PLUGIN_PACKAGES = frozenset({
+    "physicalai_ip_camera_plugin",
     "physicalai_realsense_plugin",
 })
 
