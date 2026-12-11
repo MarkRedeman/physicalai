@@ -136,7 +136,7 @@ jobs:
       - name: Run python unit tests
         env:
           MENAGERIE_CACHE_DIR: ${{ runner.temp }}/menagerie-cache
-        run: uv run pytest --import-mode=importlib tests/unit plugins/physicalai-studio-plugin/tests plugins/cameras/*/tests plugins/robots/*/tests
+        run: uv run pytest --import-mode=importlib --asyncio-mode=auto tests/unit plugins/physicalai-studio-plugin/tests plugins/cameras/*/tests plugins/robots/*/tests
 
       # Every supported MuJoCo robot profile in its default scene, and every arm's reach (no rendering), on the cached models.
       - name: Run MuJoCo profile smoke matrix and reachability checks

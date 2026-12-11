@@ -20,6 +20,7 @@ members = [
     "physicalai-stararm-plugin",
     "physicalai-studio-plugin",
     "physicalai-trossen-plugin",
+    "physicalai-uvc-plugin",
 ]
 
 [[package]]
@@ -1892,8 +1893,6 @@ dependencies = [
     { name = "openvino" },
     { name = "openvino-tokenizers" },
     { name = "pydantic" },
-    { name = "pynokhwa" },
-    { name = "pyturbojpeg", marker = "sys_platform == 'linux'" },
     { name = "pyyaml" },
     { name = "safetensors" },
     { name = "transformers" },
@@ -1911,6 +1910,7 @@ capture = [
     { name = "physicalai-basler-plugin" },
     { name = "physicalai-ip-camera-plugin" },
     { name = "physicalai-realsense-plugin" },
+    { name = "physicalai-uvc-plugin" },
 ]
 ip = [
     { name = "physicalai-ip-camera-plugin" },
@@ -1950,6 +1950,9 @@ plugin-stararm = [
 plugin-trossen = [
     { name = "physicalai-trossen-plugin", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
 ]
+plugin-uvc = [
+    { name = "physicalai-uvc-plugin" },
+]
 realsense = [
     { name = "physicalai-realsense-plugin" },
 ]
@@ -1971,6 +1974,9 @@ transport = [
 ]
 trossen = [
     { name = "physicalai-trossen-plugin", marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
+]
+uvc = [
+    { name = "physicalai-uvc-plugin" },
 ]
 
 [package.dev-dependencies]
@@ -2028,18 +2034,19 @@ requires-dist = [
     { name = "physicalai-trossen-plugin", marker = "(python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin' and extra == 'plugin-trossen') or (python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'linux' and extra == 'plugin-trossen')", editable = "plugins/robots/physicalai-trossen-plugin" },
     { name = "physicalai-trossen-plugin", marker = "(python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin' and extra == 'robots') or (python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'linux' and extra == 'robots')", editable = "plugins/robots/physicalai-trossen-plugin" },
     { name = "physicalai-trossen-plugin", marker = "(python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'darwin' and extra == 'trossen') or (python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform == 'linux' and extra == 'trossen')", editable = "plugins/robots/physicalai-trossen-plugin" },
+    { name = "physicalai-uvc-plugin", marker = "python_full_version >= '3.12' and extra == 'capture'", editable = "plugins/cameras/physicalai-uvc-plugin" },
+    { name = "physicalai-uvc-plugin", marker = "python_full_version >= '3.12' and extra == 'plugin-uvc'", editable = "plugins/cameras/physicalai-uvc-plugin" },
+    { name = "physicalai-uvc-plugin", marker = "python_full_version >= '3.12' and extra == 'uvc'", editable = "plugins/cameras/physicalai-uvc-plugin" },
     { name = "psutil", marker = "extra == 'observer-rerun'", specifier = ">=5.9" },
     { name = "pydantic", specifier = ">=2.5" },
-    { name = "pynokhwa", specifier = "==0.1.4" },
     { name = "pytest", marker = "extra == 'tests'" },
-    { name = "pyturbojpeg", marker = "sys_platform == 'linux'", specifier = "<2" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "rerun-sdk", marker = "extra == 'observer-rerun'", specifier = ">=0.22" },
     { name = "safetensors", specifier = ">=0.4.3,<1.0.0" },
     { name = "transformers", specifier = ">=5.22.0,<5.23.0" },
     { name = "typing-extensions", specifier = ">=4.5" },
 ]
-provides-extras = ["abb", "basler", "capture", "franka", "genicam", "ip", "notebooks", "observer-rerun", "plugin-basler", "plugin-ip", "plugin-mujoco", "plugin-realsense", "plugin-rebot-b601", "plugin-so101", "plugin-stararm", "plugin-trossen", "realsense", "robots", "so101", "tests", "transport", "trossen", "ur"]
+provides-extras = ["abb", "basler", "capture", "franka", "genicam", "ip", "notebooks", "observer-rerun", "plugin-basler", "plugin-ip", "plugin-mujoco", "plugin-realsense", "plugin-rebot-b601", "plugin-so101", "plugin-stararm", "plugin-trossen", "plugin-uvc", "realsense", "robots", "so101", "tests", "transport", "trossen", "ur", "uvc"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2326,6 +2333,39 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'tests'" },
     { name = "pytest-anyio", marker = "extra == 'tests'" },
     { name = "trossen-arm", specifier = ">=1.9.0" },
+]
+provides-extras = ["tests"]
+
+[[package]]
+name = "physicalai-uvc-plugin"
+source = { editable = "plugins/cameras/physicalai-uvc-plugin" }
+dependencies = [
+    { name = "loguru" },
+    { name = "numpy" },
+    { name = "physicalai" },
+    { name = "physicalai-studio-plugin" },
+    { name = "pydantic" },
+    { name = "pynokhwa" },
+    { name = "pyturbojpeg", marker = "sys_platform == 'linux'" },
+]
+
+[package.optional-dependencies]
+tests = [
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "loguru", specifier = ">=0.7" },
+    { name = "numpy", specifier = ">=1.24" },
+    { name = "physicalai", editable = "." },
+    { name = "physicalai-studio-plugin", editable = "plugins/physicalai-studio-plugin" },
+    { name = "pydantic", specifier = ">=2.0" },
+    { name = "pynokhwa", specifier = "==0.1.4" },
+    { name = "pytest", marker = "extra == 'tests'" },
+    { name = "pytest-asyncio", marker = "extra == 'tests'" },
+    { name = "pyturbojpeg", marker = "sys_platform == 'linux'", specifier = "<2" },
 ]
 provides-extras = ["tests"]
 

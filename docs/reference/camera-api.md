@@ -9,6 +9,7 @@ Camera drivers and their SDK dependencies live in optional camera plugins under
 
 | Backend | Runtime extra | Plugin package |
 | --- | --- | --- |
+| UVC | `physicalai[uvc]` | `physicalai-uvc-plugin` |
 | IP | `physicalai[ip]` | `physicalai-ip-camera-plugin` |
 | RealSense | `physicalai[realsense]` | `physicalai-realsense-plugin` |
 | Basler | `physicalai[basler]` | `physicalai-basler-plugin` |
@@ -18,8 +19,8 @@ RealSense, Basler, and shared-memory transport, as a convenience bundle.
 
 Existing `physicalai.capture` and `physicalai.capture.cameras.*` imports remain
 supported through lazy compatibility modules, as do saved camera config class paths.
-For example, `physicalai.capture.RealSenseCamera` resolves to the same class as
-`physicalai_realsense_plugin.RealSenseCamera`. Importing the base capture API does not load a
+For example, `physicalai.capture.UVCCamera` resolves to the same class as
+`physicalai_uvc_plugin.UVCCamera`. Importing the base capture API does not load a
 camera plugin or vendor SDK.
 
 ## Camera Interface

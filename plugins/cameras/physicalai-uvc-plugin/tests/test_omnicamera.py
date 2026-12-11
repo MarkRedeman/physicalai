@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 from physicalai.capture.camera import ColorMode
-from physicalai.capture.cameras.uvc._camera_setting import CameraSetting
+from physicalai_uvc_plugin._camera_setting import CameraSetting
 from physicalai.capture.discovery import DeviceInfo
 from physicalai.capture.errors import CaptureError, CaptureTimeoutError, NotConnectedError
 from physicalai.capture.frame import Frame
@@ -63,9 +63,9 @@ def omnicamera_cls(monkeypatch: pytest.MonkeyPatch):  # noqa: ANN201
     mock_cam.close.return_value = None
 
     sys.modules["pynokhwa"] = mock_omni_camera
-    sys.modules.pop("physicalai.capture.cameras.uvc._omnicamera", None)
+    sys.modules.pop("physicalai_uvc_plugin._omnicamera", None)
 
-    module = importlib.import_module("physicalai.capture.cameras.uvc._omnicamera")
+    module = importlib.import_module("physicalai_uvc_plugin._omnicamera")
     # Keep discovery hermetic: the real helper reads /sys and would otherwise
     # report whatever cameras happen to be plugged into the test machine.
     monkeypatch.setattr(module, "_usb_identity", lambda _index: None)
@@ -74,7 +74,7 @@ def omnicamera_cls(monkeypatch: pytest.MonkeyPatch):  # noqa: ANN201
     yield camera_cls, mock_omni_camera
 
     sys.modules.pop("pynokhwa", None)
-    sys.modules.pop("physicalai.capture.cameras.uvc._omnicamera", None)
+    sys.modules.pop("physicalai_uvc_plugin._omnicamera", None)
 
 
 def test_constructor_defaults(omnicamera_cls: tuple) -> None:
@@ -416,19 +416,19 @@ def test_latest_preserves_timestamp_for_unchanged_native_frame(omnicamera_cls: t
     camera.connect()
     raw = np.full((2, 2, 3), 42, dtype=np.uint8)
     native.Camera.return_value.poll_frame_np_with_seq.return_value = (raw, 5)
-    with mock.patch("physicalai.capture.cameras.uvc._omnicamera.time.monotonic", return_value=100.0):
+    with mock.patch("physicalai_uvc_plugin._omnicamera.time.monotonic", return_value=100.0):
         first = camera.read_latest()
     if empty_poll is None:
         native.Camera.return_value.poll_frame_np_with_seq.return_value = None
     elif empty_poll:
         native.Camera.return_value.poll_frame_np_with_seq.return_value = (None, 5)
-    with mock.patch("physicalai.capture.cameras.uvc._omnicamera.time.monotonic", return_value=105.0):
+    with mock.patch("physicalai_uvc_plugin._omnicamera.time.monotonic", return_value=105.0):
         repeated = camera.read_latest()
     assert repeated.timestamp == first.timestamp == 100.0
     assert repeated.sequence == first.sequence == 5
     np.testing.assert_array_equal(repeated.data, first.data)
     native.Camera.return_value.poll_frame_np_with_seq.return_value = (raw, 6)
-    with mock.patch("physicalai.capture.cameras.uvc._omnicamera.time.monotonic", return_value=110.0):
+    with mock.patch("physicalai_uvc_plugin._omnicamera.time.monotonic", return_value=110.0):
         newest = camera.read_latest()
     assert newest.sequence == 6
     assert newest.timestamp == 110.0
@@ -437,9 +437,9 @@ def test_latest_preserves_timestamp_for_unchanged_native_frame(omnicamera_cls: t
 def test_latest_preserves_first_frame_timestamp_after_connect(omnicamera_cls: tuple) -> None:
     camera_cls, _ = omnicamera_cls
     camera = camera_cls()
-    with mock.patch("physicalai.capture.cameras.uvc._omnicamera.time.monotonic", return_value=100.0):
+    with mock.patch("physicalai_uvc_plugin._omnicamera.time.monotonic", return_value=100.0):
         camera.connect()
-    with mock.patch("physicalai.capture.cameras.uvc._omnicamera.time.monotonic", return_value=105.0):
+    with mock.patch("physicalai_uvc_plugin._omnicamera.time.monotonic", return_value=105.0):
         frame = camera.read_latest()
     assert frame.timestamp == 100.0
 
@@ -449,9 +449,9 @@ def test_latest_preserves_timestamp_after_blocking_read(omnicamera_cls: tuple) -
     camera = camera_cls()
     camera.connect()
     native.Camera.return_value.poll_frame_np_with_seq.return_value = (np.zeros((2, 2, 3), dtype=np.uint8), 1)
-    with mock.patch("physicalai.capture.cameras.uvc._omnicamera.time.monotonic", return_value=100.0):
+    with mock.patch("physicalai_uvc_plugin._omnicamera.time.monotonic", return_value=100.0):
         first = camera.read()
-    with mock.patch("physicalai.capture.cameras.uvc._omnicamera.time.monotonic", return_value=105.0):
+    with mock.patch("physicalai_uvc_plugin._omnicamera.time.monotonic", return_value=105.0):
         assert camera.read_latest().timestamp == first.timestamp == 100.0
 
 

@@ -549,6 +549,8 @@ class TestSharedCameraConstruction:
                 "physicalai.capture.UVCCamera",
                 "physicalai.capture.cameras.uvc.UVCCamera",
                 "physicalai.capture.cameras.uvc._camera.UVCCamera",
+                "physicalai_uvc_plugin.UVCCamera",
+                "physicalai_uvc_plugin._camera.UVCCamera",
             )
         }
         assert names == {"physicalai/camera/UVCCamera/0/frame"}

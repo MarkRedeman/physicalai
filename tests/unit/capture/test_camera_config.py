@@ -7,9 +7,7 @@
 from __future__ import annotations
 
 import json
-import sys
 from typing import Any
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -27,84 +25,6 @@ def _assert_construction_round_trip(camera: object) -> dict[str, Any]:
     assert Config.from_instance(restored) == wire
     assert not restored.is_connected  # type: ignore[union-attr]
     return wire
-
-
-class TestUVCCameraConfig:
-    def test_v4l2_backend_round_trip(self) -> None:
-        from physicalai.capture import UVCCamera
-
-        camera = UVCCamera(device=0, width=640, height=480, fps=30, backend="v4l2")
-        wire = _assert_construction_round_trip(camera)
-        assert wire["class_path"] == "physicalai.capture.UVCCamera"
-        assert wire["init_args"]["device"] == 0
-        assert wire["init_args"]["backend"] == "v4l2"
-        assert wire["init_args"]["width"] == 640
-
-    def test_v4l2_backend_accepts_hardware_payload(self) -> None:
-        from physicalai.capture import UVCCamera
-
-        camera = UVCCamera(device={"index": 3, "bus": "usb-1"}, backend="v4l2")
-
-        assert camera._inner.device_id == "/dev/video3"  # noqa: SLF001
-
-    def test_color_mode_enum_round_trips_as_string(self) -> None:
-        from physicalai.capture import UVCCamera
-
-        camera = UVCCamera(device=1, color_mode=ColorMode.BGR, backend="v4l2")
-        wire = _assert_construction_round_trip(camera)
-        assert wire["init_args"]["color_mode"] == "BGR"
-
-    def test_from_instance_instantiate_without_json_detour(self) -> None:
-        from physicalai.capture import UVCCamera
-
-        camera = UVCCamera(device=1, color_mode=ColorMode.BGR, backend="v4l2")
-        config = Config.from_instance(camera)
-        assert config.init_args["color_mode"] == "BGR"
-        assert not isinstance(config.init_args["color_mode"], ColorMode)
-        restored = config.instantiate(expected_type=Camera)
-        assert type(restored) is UVCCamera
-        assert restored.color_mode is ColorMode.BGR
-        assert not restored.is_connected
-        schema_free = config.instantiate()
-        assert type(schema_free) is UVCCamera
-        assert schema_free.color_mode is ColorMode.BGR
-
-
-@pytest.fixture
-def mock_pynokhwa(monkeypatch: pytest.MonkeyPatch) -> None:
-    # setitem restores only this key; patch.dict(sys.modules) would also drop
-    # every module imported lazily while instantiating.
-    monkeypatch.setitem(sys.modules, "pynokhwa", MagicMock())
-    monkeypatch.delitem(sys.modules, "physicalai.capture.cameras.uvc._omnicamera", raising=False)
-
-
-@pytest.mark.usefixtures("mock_pynokhwa")
-class TestUVCCameraIdentityDevice:
-    """An identity dict reaches the camera exactly as written in the config.
-
-    pynokhwa matches identities with ``==``, so a string that comes back as an
-    int (a macOS hex ``uuid``, a numeric Linux ``serial``) matches no camera.
-    """
-
-    @pytest.mark.parametrize(
-        "device",
-        [
-            pytest.param({"uuid": "0x21230000c456366"}, id="macos-hex-uuid"),
-            pytest.param({"serial": "200901010001"}, id="numeric-serial"),
-            pytest.param({"index": 2}, id="int-index"),
-            pytest.param({"uuid": "6C707041-05AC-0010-0005-000000000001"}, id="plain-uuid"),
-        ],
-    )
-    def test_identity_dict_is_kept_as_given(self, device: dict[str, str | int]) -> None:
-        from physicalai.capture import UVCCamera
-        from physicalai.capture.cameras.uvc._omnicamera import OmniCamera  # noqa: PLC2701
-
-        camera = Config("physicalai.capture.UVCCamera", {"device": device}).instantiate(expected_type=Camera)
-
-        assert isinstance(camera, UVCCamera)
-        assert camera._device == device  # noqa: SLF001
-        assert isinstance(camera._inner, OmniCamera)  # noqa: SLF001
-        assert camera._inner._device_id_raw == device  # noqa: SLF001
 
 
 # ---------------------------------------------------------------------------
@@ -142,10 +62,17 @@ class TestSharedCameraConfig:
         assert "_connected" not in wire["init_args"]
         assert "_node" not in wire["init_args"]
 
-    def test_defining_module_camera_path_round_trips_as_given(self) -> None:
+    @pytest.mark.parametrize(
+        "defining",
+        [
+            "physicalai.capture.cameras.uvc._camera.UVCCamera",
+            "physicalai_uvc_plugin.UVCCamera",
+            "physicalai_uvc_plugin._camera.UVCCamera",
+        ],
+    )
+    def test_defining_module_camera_path_round_trips_as_given(self, defining: str) -> None:
         from physicalai.capture import SharedCamera
 
-        defining = "physicalai.capture.cameras.uvc._camera.UVCCamera"
         camera = SharedCamera(
             camera={
                 "class_path": defining,

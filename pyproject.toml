@@ -17,6 +17,7 @@ physicalai-trossen-plugin = { workspace = true }
 physicalai-so101-plugin = { workspace = true }
 physicalai-ip-camera-plugin = { workspace = true }
 physicalai-basler-plugin = { workspace = true }
+physicalai-uvc-plugin = { workspace = true }
 
 [project]
 name = "physicalai"
@@ -36,9 +37,6 @@ classifiers = [
 dependencies = [
     "numpy>=1.24",
     "loguru>=0.7",
-    # target PyTurboJPEG 1.x for libjpeg-turbo 2.x compatibility
-    "PyTurboJPEG<2; sys_platform == 'linux'",
-    "pynokhwa==0.1.4",
     "pydantic>=2.5",
     "pyyaml>=6.0",
     "opencv-python-headless",
@@ -60,6 +58,7 @@ pai = "physicalai.cli.main:main"
 [project.optional-dependencies]
 tests = ["pytest", "mypy"]
 notebooks = ["matplotlib", "matplotlib-inline", "ipykernel", "ipywidgets", "jupyterlab"]
+uvc = ["physicalai-uvc-plugin; python_version >= '3.12'"]
 ip = ["physicalai-ip-camera-plugin; python_version >= '3.12'"]
 realsense = ["physicalai-realsense-plugin; python_version >= '3.12'"]
 basler = ["physicalai-basler-plugin; python_version >= '3.12'"]
@@ -68,6 +67,7 @@ basler = ["physicalai-basler-plugin; python_version >= '3.12'"]
 transport = ["iceoryx2==0.9.0", "eclipse-zenoh==1.9.0", "msgpack==1.2.3"]
 genicam = []
 capture = [
+    "physicalai[uvc]",
     "physicalai[ip]",
     "physicalai[realsense]",
     "physicalai[basler]",
@@ -100,6 +100,7 @@ plugin-trossen = ["physicalai-trossen-plugin; python_version >= '3.12' and pytho
 trossen = ["physicalai-trossen-plugin; python_version >= '3.12' and python_version < '3.14' and (sys_platform == 'darwin' or sys_platform == 'linux')"]
 plugin-ip = ["physicalai-ip-camera-plugin; python_version >= '3.12'"]
 plugin-basler = ["physicalai-basler-plugin; python_version >= '3.12'"]
+plugin-uvc = ["physicalai-uvc-plugin; python_version >= '3.12'"]
 
 [dependency-groups]
 dev = ["pytest", "mypy", "pyrefly", "ruff>=0.15.12", "prek", "physicalai-so101-plugin"]
@@ -141,6 +142,7 @@ search-path = [
     "plugins/cameras/physicalai-basler-plugin/src",
     "plugins/cameras/physicalai-ip-camera-plugin/src",
     "plugins/cameras/physicalai-realsense-plugin/src",
+    "plugins/cameras/physicalai-uvc-plugin/src",
 ]
 project-includes = [
     "src",
@@ -259,6 +261,7 @@ pythonpath = [
     "plugins/cameras/physicalai-basler-plugin/src",
     "plugins/cameras/physicalai-ip-camera-plugin/src",
     "plugins/cameras/physicalai-realsense-plugin/src",
+    "plugins/cameras/physicalai-uvc-plugin/src",
 ]
 # Prevent pytest from walking into the fuzz harness tree.
 norecursedirs = ["tests/fuzz"]

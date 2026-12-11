@@ -15,6 +15,7 @@ _PLUGIN_PACKAGES = frozenset({
     "physicalai_basler_plugin",
     "physicalai_ip_camera_plugin",
     "physicalai_realsense_plugin",
+    "physicalai_uvc_plugin",
 })
 
 

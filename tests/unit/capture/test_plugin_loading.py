@@ -27,17 +27,17 @@ class BlockOptionalImports(importlib.abc.MetaPathFinder):
 
 sys.meta_path.insert(0, BlockOptionalImports())
 import physicalai.capture
-for backend in ('basler', 'ip', 'realsense'):
+for backend in ('basler', 'ip', 'realsense', 'uvc', 'uvc.v4l2'):
     importlib.import_module(f'physicalai.capture.cameras.{backend}')
 """
     subprocess.run([sys.executable, "-c", script], check=True, capture_output=True, text=True)
 
 
 def test_missing_plugin_has_installation_guidance(monkeypatch: pytest.MonkeyPatch) -> None:
-    importer = MagicMock(side_effect=ModuleNotFoundError(name="physicalai_realsense_plugin"))
+    importer = MagicMock(side_effect=ModuleNotFoundError(name="physicalai_uvc_plugin"))
     monkeypatch.setattr(plugins, "import_module", importer)
-    with pytest.raises(ModuleNotFoundError, match=r"physicalai\[realsense\]"):
-        plugins.load_camera_plugin("physicalai_realsense_plugin._camera", "realsense")
+    with pytest.raises(ModuleNotFoundError, match=r"physicalai\[uvc\]"):
+        plugins.load_camera_plugin("physicalai_uvc_plugin._camera", "uvc")
 
 
 def test_missing_vendor_sdk_error_is_preserved(monkeypatch: pytest.MonkeyPatch) -> None:
