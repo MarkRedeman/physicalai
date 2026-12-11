@@ -11,6 +11,7 @@ Camera drivers and their SDK dependencies live in optional camera plugins under
 | --- | --- | --- |
 | IP | `physicalai[ip]` | `physicalai-ip-camera-plugin` |
 | RealSense | `physicalai[realsense]` | `physicalai-realsense-plugin` |
+| Basler | `physicalai[basler]` | `physicalai-basler-plugin` |
 
 `physicalai[capture]` installs UVC, IP,
 RealSense, Basler, and shared-memory transport, as a convenience bundle.

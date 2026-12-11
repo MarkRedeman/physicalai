@@ -15,6 +15,7 @@ from physicalai.capture import Camera
 from physicalai.config._export import resolve_public_class_path
 
 BACKENDS = [
+    ("basler", "physicalai_basler_plugin", "BaslerCamera"),
     ("ip", "physicalai_ip_camera_plugin", "IPCamera"),
     ("realsense", "physicalai_realsense_plugin", "RealSenseCamera"),
 ]
@@ -41,6 +42,7 @@ def test_legacy_paths_resolve_to_plugin_class(
 @pytest.mark.parametrize(
     ("legacy", "target", "symbol"),
     [
+        ("basler._discover", "physicalai_basler_plugin._discover", "discover_basler"),
         ("realsense._discover", "physicalai_realsense_plugin._discover", "discover_realsense"),
     ],
 )

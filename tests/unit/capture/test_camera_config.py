@@ -8,9 +8,8 @@ from __future__ import annotations
 
 import json
 import sys
-from collections.abc import Generator
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -106,32 +105,6 @@ class TestUVCCameraIdentityDevice:
         assert camera._device == device  # noqa: SLF001
         assert isinstance(camera._inner, OmniCamera)  # noqa: SLF001
         assert camera._inner._device_id_raw == device  # noqa: SLF001
-
-
-@pytest.fixture
-def mock_pypylon() -> Generator[None, None, None]:
-    mock_pylon = MagicMock()
-    mock_genicam = MagicMock()
-    with (
-        patch.dict(sys.modules, {"pypylon": MagicMock(), "pypylon.pylon": mock_pylon, "pypylon.genicam": mock_genicam}),
-        patch.dict(sys.modules, {"cv2": MagicMock()}),
-    ):
-        sys.modules.pop("physicalai.capture.cameras.basler._camera", None)
-        sys.modules.pop("physicalai.capture.cameras.basler", None)
-        yield
-
-
-class TestBaslerCameraConfig:
-    def test_round_trip(self, mock_pypylon: None) -> None:
-        from physicalai.capture.cameras.basler import BaslerCamera
-
-        camera = BaslerCamera(serial_number="BAS-1", fps=15, width=800, height=600)
-        wire = _assert_construction_round_trip(camera)
-        assert wire["class_path"] == "physicalai.capture.BaslerCamera"
-        assert wire["init_args"]["serial_number"] == "BAS-1"
-        assert wire["init_args"]["fps"] == 15
-        assert wire["init_args"]["width"] == 800
-        assert wire["init_args"]["height"] == 600
 
 
 # ---------------------------------------------------------------------------
