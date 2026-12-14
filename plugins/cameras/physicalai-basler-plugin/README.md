@@ -1,3 +1,7 @@
+---
+sidebar_label: Basler
+---
+
 # PhysicalAI Basler Camera Plugin
 
 Catalog integration for Basler industrial cameras in [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio). It registers the stable `basler` camera type, discovers cameras by serial number, and builds Runtime `BaslerCamera` instances.

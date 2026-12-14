@@ -2,9 +2,11 @@
 sidebar_position: 1
 ---
 
-# PhysicalAI Documentation
+# Physical AI Runtime
 
 PhysicalAI provides runtime components for working with exported robot policies. The documentation is organized around the main deployment tasks and the runtime concepts behind them.
+
+> **Looking to record datasets or train policies?** Use [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio/blob/main/application/docs/index.md) to record and curate datasets, and [Physical AI Training](https://github.com/open-edge-platform/physical-ai-studio/blob/main/library/docs/index.md) to train policies.
 
 ## Quick Links
 
@@ -27,7 +29,9 @@ docs/
 ├── getting-started/  # tutorials
 ├── how-to/           # task guides
 ├── explanation/      # concepts and boundaries
-└── reference/        # exact commands, schemas, APIs
+├── reference/        # exact commands, schemas, APIs
+├── development/      # contributor docs
+└── plugins/          # robot & camera plugins
 ```
 
 ## Workflow

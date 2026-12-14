@@ -1,3 +1,7 @@
+---
+sidebar_position: 2
+---
+
 # Quickstart
 
 This tutorial shows the smallest useful inference flow: load an exported policy package and compute one action.

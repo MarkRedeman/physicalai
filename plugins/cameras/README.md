@@ -1,8 +1,13 @@
+---
+sidebar_position: 2
+sidebar_label: Camera Plugins
+---
+
 # Camera Plugins
 
 Camera plugins provide independently packaged camera integrations for
-[Physical AI Runtime](https://github.com/openvinotoolkit/physicalai/blob/main/README.md) and
-[Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio).
+[Physical AI Runtime](https://github.com/openvinotoolkit/physicalai/blob/main/docs/index.md) and
+[Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio/blob/main/application/docs/index.md).
 They add camera backends without adding vendor-specific capture code to Studio.
 
 Each package owns its camera drivers, vendor SDK dependencies, Studio catalog

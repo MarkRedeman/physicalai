@@ -1,8 +1,13 @@
+---
+sidebar_position: 1
+sidebar_label: Robot Plugins
+---
+
 # Robot Plugins
 
 Robot plugins provide independently packaged robot integrations for
-[Physical AI Runtime](https://github.com/openvinotoolkit/physicalai/blob/main/README.md) and
-[Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio).
+[Physical AI Runtime](https://github.com/openvinotoolkit/physicalai/blob/main/docs/index.md) and
+[Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio/blob/main/application/docs/index.md).
 They add hardware or simulated robots without adding robot-specific code to Studio.
 
 Each package owns its robot drivers, vendor dependencies, Studio catalog definitions,
@@ -24,6 +29,7 @@ integration lives separately in `studio_catalog.py`, using the
 | [physicalai-rebot-b601-plugin](physicalai-rebot-b601-plugin/README.md) | Seeed reBot B601 DM and RS followers                 |
 | [physicalai-stararm-plugin](physicalai-stararm-plugin/README.md)       | Fashion Star Arm leaders and follower                |
 | [physicalai-lerobot-plugin](physicalai-lerobot-plugin/README.md)       | Adapters for LeRobot robot integrations              |
+| [physicalai-openarm-plugin](physicalai-openarm-plugin/README.md)       | OpenArm leader and follower arms over Damiao CAN motors |
 | [physicalai-mujoco-plugin](physicalai-mujoco-plugin/README.md)         | MuJoCo simulation drivers, scenes, and visualization |
 
 Each package has its own `pyproject.toml`, `src/`, and `tests/`. See its README for

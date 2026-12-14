@@ -1,3 +1,7 @@
+---
+sidebar_label: UVC
+---
+
 # Physical AI UVC plugin
 
 Provide USB camera drivers and register them with Studio under the stable `usb_camera` type.

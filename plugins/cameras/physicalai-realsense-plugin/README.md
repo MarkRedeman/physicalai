@@ -1,3 +1,7 @@
+---
+sidebar_label: RealSense
+---
+
 # PhysicalAI RealSense Camera Plugin
 
 Catalog integration for Intel RealSense RGB-D cameras in [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio). It registers the stable `realsense` camera type, discovers cameras using their serial numbers, exposes supported RGB stream profiles, and builds the Runtime `RealSenseCamera` adapter.

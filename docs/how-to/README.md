@@ -1,3 +1,8 @@
+---
+sidebar_position: 3
+sidebar_label: How-To Guides
+---
+
 # How-To Guides
 
 This section contains task-oriented guides for common runtime workflows.

@@ -1,3 +1,7 @@
+---
+sidebar_label: IP Camera
+---
+
 # PhysicalAI IP Camera Plugin
 
 Catalog integration for RTSP and HTTP IP cameras in [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio). It registers the stable `ipcam` camera type and builds Runtime `IPCamera` instances from a stream endpoint and requested width, height, and FPS.

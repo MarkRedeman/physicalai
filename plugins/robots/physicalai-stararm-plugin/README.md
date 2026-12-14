@@ -1,3 +1,7 @@
+---
+sidebar_label: Star Arm
+---
+
 # PhysicalAI Star Arm Plugin
 
 Fashion Star Arm 102 plugin for [PhysicalAI](https://github.com/openvinotoolkit/physicalai). This package provides Star Arm 102-LD/102-HD leaders and a Star Arm 102-FL follower, and registers all variants with [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio).

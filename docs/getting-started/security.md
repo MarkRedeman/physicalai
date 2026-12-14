@@ -1,3 +1,7 @@
+---
+sidebar_position: 4
+---
+
 # Security Model
 
 The runtime treats several categories of input as trusted by design and does not sandbox them further. If you
