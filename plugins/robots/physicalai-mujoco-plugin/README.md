@@ -1,10 +1,18 @@
 ---
+sidebar_position: 98
 sidebar_label: MuJoCo
 ---
 
-# Physical AI MuJoCo Plugin
+# PhysicalAI MuJoCo Plugin
+
+[![GitHub](https://img.shields.io/badge/GitHub-Source-181717?logo=github)](https://github.com/openvinotoolkit/physicalai/tree/main/plugins/robots/physicalai-mujoco-plugin)
+[![PyPI version](https://img.shields.io/pypi/v/physicalai-mujoco-plugin.svg)](https://pypi.org/project/physicalai-mujoco-plugin/)
+[![Python versions](https://img.shields.io/pypi/pyversions/physicalai-mujoco-plugin.svg)](https://pypi.org/project/physicalai-mujoco-plugin/)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/openvinotoolkit/physicalai/blob/main/LICENSE)
 
 Simulate robot arms, humanoids and quadrupeds from [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie) as [PhysicalAI Runtime](https://github.com/openvinotoolkit/physicalai) robots. Runtime, Studio, policies and datasets use them through the same robot interface as real hardware. The plugin provides a browser viewer, camera streams, task scenes, and follower catalog entries for [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio).
+
+![MuJoCo simulation viewer](docs/mujoco-simulation.svg)
 
 ## Features
 
@@ -28,7 +36,21 @@ Simulate robot arms, humanoids and quadrupeds from [MuJoCo Menagerie](https://gi
 
 To run a trained policy in the `conveyor_sort` scene from a notebook, see the tutorial [`examples/tutorials/run_policy_in_simulation.ipynb`](https://github.com/openvinotoolkit/physicalai/blob/main/examples/tutorials/run_policy_in_simulation.ipynb).
 
-## Quick start
+## Installation
+
+Requires Python 3.12 or newer.
+
+```bash
+uv add physicalai-mujoco-plugin
+```
+
+Alternatively, install with `pip`:
+
+```bash
+pip install physicalai-mujoco-plugin
+```
+
+## Quick Start
 
 Requires Python 3.12 or newer:
 
@@ -63,7 +85,7 @@ By default `start` runs:
 - Control rate `50 Hz`
 - Substeps `10`
 
-To drive the simulation from Physical AI Studio, see [Use with Physical AI Studio](#use-with-physical-ai-studio).
+To drive the simulation from Physical AI Studio, see [Physical AI Studio](#physical-ai-studio).
 
 ### Browser viewer controls
 
@@ -125,9 +147,13 @@ curl http://127.0.0.1:8080/health
 MJPEG stream URLs are `http://127.0.0.1:8080/cameras/<name>/mjpeg` (e.g. open
 `http://127.0.0.1:8080/cameras/overview/mjpeg` in a browser, or play it in VLC).
 
-## Use with Physical AI Studio
+## Physical AI Studio
 
 Studio sees the simulation as an ordinary follower robot plus IP cameras, so teleoperation, dataset recording and policy inference work the same way they do with a real SO-101. The simulation runs as its own process; Studio attaches to it by name over the local Physical AI transport.
+
+### Screenshots
+
+![MuJoCo in Physical AI Studio](docs/mujoco-studio.svg)
 
 ### 1. Install the plugin into Studio
 
