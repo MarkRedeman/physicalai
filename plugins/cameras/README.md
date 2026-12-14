@@ -28,9 +28,11 @@ unchanged.
 | Package | Integration | Studio catalog type |
 | --- | --- | --- |
 | [physicalai-uvc-plugin](physicalai-uvc-plugin/README.md) | USB cameras through OmniCamera or Linux V4L2 | `usb_camera` |
-| [physicalai-ip-camera-plugin](physicalai-ip-camera-plugin/README.md) | RTSP and HTTP network streams | `ipcam` |
 | [physicalai-realsense-plugin](physicalai-realsense-plugin/README.md) | Intel RealSense RGB-D cameras | `realsense` |
 | [physicalai-basler-plugin](physicalai-basler-plugin/README.md) | Basler industrial cameras through pypylon | `basler` |
+| [physicalai-ip-camera-plugin](physicalai-ip-camera-plugin/README.md) | RTSP and HTTP network streams | `ipcam` |
+
+Hardware camera plugins use sequential `sidebar_position` values starting at `1`, while `physicalai-ip-camera-plugin` (`99`) remains last so new hardware camera plugins can be appended before it.
 
 Each package has its own `pyproject.toml`, `src/`, and `tests/`. Camera plugins require
 Python 3.12+. See each package's README for installation and device requirements.
