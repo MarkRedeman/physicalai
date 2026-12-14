@@ -13,6 +13,7 @@ This section contains short tutorials for the first successful PhysicalAI workfl
 2. [Quickstart](quickstart.md)
 3. [Run a Policy](run-a-policy.md)
 4. [Security Model](security.md)
+5. [Physical AI Studio](physical-ai-studio.md)
 
 ## Minimal Path
 
