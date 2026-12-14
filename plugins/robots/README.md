@@ -1,6 +1,6 @@
 ---
 sidebar_position: 4
-sidebar_label: Robot Plugins
+sidebar_label: Robots
 ---
 
 # Robot Plugins
