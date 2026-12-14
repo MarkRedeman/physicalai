@@ -1,3 +1,7 @@
+---
+sidebar_position: 2
+---
+
 # Runtime Security Rules
 
 These rules apply when writing, editing, or reviewing runtime or plugin source code (see [`AGENTS.md`](https://github.com/openvinotoolkit/physicalai/blob/main/AGENTS.md) for repository layout).

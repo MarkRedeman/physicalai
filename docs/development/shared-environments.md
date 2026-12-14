@@ -1,3 +1,7 @@
+---
+sidebar_position: 3
+---
+
 # Shared Dependency Isolation
 
 > **Status.** `physicalai.isolate` implements the shared service in sections 4 and 5: environment declarations, project sources and patch series, preparation, and launching (`prepare`, `run`, `start`, `Session`). The consumers in section 6 are not part of it. Studio's engine plugins ([open-edge-platform/physical-ai-studio#1299][studio-engine]) use it for training, export, and Runtime inference, while first-party CLI dispatch (section 6.1) and Enablement (section 7) are future work. Public training and inference APIs stay as they are today; users do not construct isolation objects.

@@ -1,3 +1,7 @@
+---
+sidebar_position: 1
+---
+
 # Coding Standards
 
 These standards apply to contributors and agents across the repository.
