@@ -179,4 +179,4 @@ uv sync
 uv run pytest
 ```
 
-See the repository's [contribution guide](../../CONTRIBUTING.md) for development information.
+See the repository's [contribution guide](https://github.com/openvinotoolkit/physicalai/blob/main/CONTRIBUTING.md) for development information.

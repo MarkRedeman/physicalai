@@ -1,7 +1,7 @@
 # Camera Plugins
 
 Camera plugins provide independently packaged camera integrations for
-[Physical AI Runtime](../../README.md) and
+[Physical AI Runtime](https://github.com/openvinotoolkit/physicalai/blob/main/README.md) and
 [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio).
 They add camera backends without adding vendor-specific capture code to Studio.
 
@@ -13,7 +13,7 @@ stream-profile selection, camera claims, and publisher-process orchestration.
 
 A driver can be used directly with Runtime without running Studio. Its Studio
 integration lives separately in `studio_catalog.py`, using the
-[`physicalai-studio-plugin` SDK](../physicalai-studio-plugin/README.md).
+[`physicalai-studio-plugin` SDK](https://github.com/openvinotoolkit/physicalai/blob/main/plugins/physicalai-studio-plugin/README.md).
 Existing `physicalai.capture` and `physicalai.capture.cameras.*` imports remain
 supported through lazy compatibility shims; saved camera config class paths remain
 unchanged.
@@ -25,33 +25,28 @@ unchanged.
 | [physicalai-uvc-plugin](physicalai-uvc-plugin/README.md) | USB cameras through OmniCamera or Linux V4L2 | `usb_camera` |
 | [physicalai-ip-camera-plugin](physicalai-ip-camera-plugin/README.md) | RTSP and HTTP network streams | `ipcam` |
 | [physicalai-realsense-plugin](physicalai-realsense-plugin/README.md) | Intel RealSense RGB-D cameras | `realsense` |
-| [physicalai-orbbec-plugin](physicalai-orbbec-plugin/README.md) | Orbbec RGB-D cameras | `orbbec` |
 | [physicalai-basler-plugin](physicalai-basler-plugin/README.md) | Basler industrial cameras through pypylon | `basler` |
-| [physicalai-zed-plugin](physicalai-zed-plugin/README.md) | Stereolabs ZED cameras through the ZED SDK | `zed` |
-| [physicalai-zed-uvc-plugin](physicalai-zed-uvc-plugin/README.md) | One eye of a packed ZED UVC stereo stream, without the ZED SDK | `zed_uvc` |
 
 Each package has its own `pyproject.toml`, `src/`, and `tests/`. Camera plugins require
 Python 3.12+. See each package's README for installation and device requirements.
-The ZED SDK backend also needs the system-installed ZED SDK and matching native
-libraries; ZED UVC instead depends on the UVC plugin.
 
 Studio catalog types are persisted identifiers, not necessarily Runtime factory
 tokens. For example, Studio uses `usb_camera` and `ipcam`, while
 `create_camera()` uses `uvc` and `ip`. See the
-[Camera API reference](../../docs/reference/camera-api.md) for Runtime extras and
+[Camera API reference](https://github.com/openvinotoolkit/physicalai/blob/main/docs/reference/camera-api.md) for Runtime extras and
 supported factory names.
 
 ## Build a Camera Plugin
 
 Start with these references rather than copying Studio internals:
 
-- [Runtime Camera API](../../docs/reference/camera-api.md): the `Camera` interface,
+- [Runtime Camera API](https://github.com/openvinotoolkit/physicalai/blob/main/docs/reference/camera-api.md): the `Camera` interface,
   color modes, frame-reading semantics, and multi-camera synchronization.
-- [Camera backend development guide](../../skills/contributing/add-camera-backend/SKILL.md):
+- [Camera backend development guide](https://github.com/openvinotoolkit/physicalai/blob/main/skills/contributing/add-camera-backend/SKILL.md):
   driver implementation, SDK dependency ownership, discovery, compatibility, and tests.
-- [Studio camera catalog SDK](../physicalai-studio-plugin/README.md#camera-catalog):
+- [Studio camera catalog SDK](https://github.com/openvinotoolkit/physicalai/blob/main/plugins/physicalai-studio-plugin/README.md#camera-catalog):
   catalog definitions, builders, and payload UI helpers.
-- [Studio catalog contracts](../physicalai-studio-plugin/src/physicalai_studio_plugin/catalog.py):
+- [Studio catalog contracts](https://github.com/openvinotoolkit/physicalai/blob/main/plugins/physicalai-studio-plugin/src/physicalai_studio_plugin/catalog.py):
   `CatalogCamera`, `CameraProbe`, device fingerprints, stream formats, and claim policies.
 - [Studio camera catalog API](https://github.com/open-edge-platform/physical-ai-studio/blob/main/application/backend/src/api/camera_catalog.py):
   live catalog, schema, discovery, and format endpoints.
@@ -139,5 +134,5 @@ Python distribution, its installation source, and the camera types it provides u
 The manifest controls what the UI offers to install; the package entry point registers
 the actual camera definitions. A privately installed plugin can be available in camera
 setup without being listed on the Plugins page. See Studio's
-[plugin installation guide](https://github.com/open-edge-platform/physical-ai-studio/blob/main/application/docs/robot-plugins.md)
+[plugin installation guide](https://github.com/open-edge-platform/physical-ai-studio/blob/main/application/docs/development/robot-plugins.md)
 for the shared installation and backend-restart workflow.

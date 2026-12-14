@@ -97,7 +97,7 @@ the leader handle and trigger meshes.
 ## Bimanual examples
 
 The repository provides calibration examples and a teleoperation recipe under
-[`examples/`](examples/). Run the recipe from the repository root after editing
+[`examples/`](https://github.com/openvinotoolkit/physicalai/blob/main/plugins/robots/physicalai-so101-plugin/examples). Run the recipe from the repository root after editing
 the serial ports and calibration paths:
 
 ```bash

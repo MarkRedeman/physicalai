@@ -1,6 +1,6 @@
 # Runtime Security Rules
 
-These rules apply when writing, editing, or reviewing runtime or plugin source code (see [`AGENTS.md`](../../AGENTS.md) for repository layout).
+These rules apply when writing, editing, or reviewing runtime or plugin source code (see [`AGENTS.md`](https://github.com/openvinotoolkit/physicalai/blob/main/AGENTS.md) for repository layout).
 
 The [security model](../getting-started/security.md) defines operator-facing trust boundaries and accepted
 assumptions. Use the numbered rules below as coding and review requirements. Do not report behavior that the
