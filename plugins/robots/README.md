@@ -28,9 +28,13 @@ integration lives separately in `studio_catalog.py`, using the
 | [physicalai-trossen-plugin](physicalai-trossen-plugin/README.md)       | Trossen WidowX AI, including bimanual configurations |
 | [physicalai-rebot-b601-plugin](physicalai-rebot-b601-plugin/README.md) | Seeed reBot B601 DM and RS followers                 |
 | [physicalai-stararm-plugin](physicalai-stararm-plugin/README.md)       | Fashion Star Arm leaders and follower                |
-| [physicalai-lerobot-plugin](physicalai-lerobot-plugin/README.md)       | Adapters for LeRobot robot integrations              |
 | [physicalai-openarm-plugin](physicalai-openarm-plugin/README.md)       | OpenArm leader and follower arms over Damiao CAN motors |
 | [physicalai-mujoco-plugin](physicalai-mujoco-plugin/README.md)         | MuJoCo simulation drivers, scenes, and visualization |
+| [physicalai-lerobot-plugin](physicalai-lerobot-plugin/README.md)       | Adapters for LeRobot robot integrations              |
+
+Hardware robot plugins use sequential `sidebar_position` values starting at `1`, while
+`physicalai-mujoco-plugin` (`98`) and `physicalai-lerobot-plugin` (`99`) remain at the end
+so new hardware plugins can be appended before them.
 
 Each package has its own `pyproject.toml`, `src/`, and `tests/`. See its README for
 supported configurations, installation requirements, and hardware-specific setup.
