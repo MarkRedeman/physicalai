@@ -1,3 +1,7 @@
+---
+sidebar_label: Run
+---
+
 # CLI: Run
 
 Use this command to run a robot runtime from a YAML file.
