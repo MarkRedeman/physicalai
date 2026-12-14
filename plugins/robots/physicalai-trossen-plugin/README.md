@@ -29,7 +29,7 @@ the Physical AI Studio robot catalog.
 This package vendors the generated URDFs and mesh assets required by its
 catalog entries from Trossen `trossen_arm_description` revision
 `21d8b360c211c2ad8a065d8f462cbec0207626e7`. The source license is preserved
-at [`urdf/LICENSE`](urdf/LICENSE).
+at [`urdf/LICENSE`](https://github.com/openvinotoolkit/physicalai/blob/main/plugins/robots/physicalai-trossen-plugin/urdf/LICENSE).
 
 ```python
 from physicalai_trossen_plugin import get_urdf_path

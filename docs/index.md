@@ -1,3 +1,7 @@
+---
+sidebar_position: 1
+---
+
 # PhysicalAI Documentation
 
 PhysicalAI provides runtime components for working with exported robot policies. The documentation is organized around the main deployment tasks and the runtime concepts behind them.
@@ -13,6 +17,8 @@ PhysicalAI provides runtime components for working with exported robot policies.
 | Use the runtime CLI     | [CLI Run](how-to/cli/run.md)                            |
 | Understand architecture | [Architecture](explanation/architecture.md)             |
 | Look up schemas         | [Config Schema](reference/config-schema.md)             |
+| Browse robot plugins    | [Robot Plugins](https://github.com/openvinotoolkit/physicalai/blob/main/plugins/robots/README.md) |
+| Browse camera plugins   | [Camera Plugins](https://github.com/openvinotoolkit/physicalai/blob/main/plugins/cameras/README.md) |
 
 ## Documentation Structure
 
