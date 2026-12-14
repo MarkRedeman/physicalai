@@ -1,3 +1,8 @@
+---
+sidebar_position: 6
+sidebar_label: Reference
+---
+
 # Reference
 
 This section provides exact lookup material for commands, schemas, and public contracts.

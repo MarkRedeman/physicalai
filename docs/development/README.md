@@ -1,3 +1,8 @@
+---
+sidebar_position: 7
+sidebar_label: Development
+---
+
 # Development Docs
 
 Repository-wide contributor guidance.

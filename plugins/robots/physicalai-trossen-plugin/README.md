@@ -1,3 +1,7 @@
+---
+sidebar_label: Trossen
+---
+
 # PhysicalAI Trossen Plugin
 
 Trossen WidowX AI robot drivers and Physical AI Studio catalog definitions for

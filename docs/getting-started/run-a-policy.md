@@ -1,3 +1,7 @@
+---
+sidebar_position: 3
+---
+
 # Run a Policy
 
 Use `RobotRuntime` with a `PolicySource` action source to run a trained policy on real hardware. The runtime handles the control loop — reading cameras, sending actions — while the action source builds observations and runs inference.

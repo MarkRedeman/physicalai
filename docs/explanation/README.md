@@ -1,3 +1,8 @@
+---
+sidebar_position: 5
+sidebar_label: Explanation
+---
+
 # Explanation
 
 This section contains short concept pages for the runtime package.

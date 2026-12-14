@@ -1,3 +1,7 @@
+---
+sidebar_label: OpenArm
+---
+
 # PhysicalAI OpenArm Plugin
 
 Direct control of [OpenArm](https://github.com/enactic/openarm) arms in

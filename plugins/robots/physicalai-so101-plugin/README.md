@@ -1,3 +1,7 @@
+---
+sidebar_label: SO-101
+---
+
 # PhysicalAI SO-101 Plugin
 
 Physical AI Studio catalog definitions, hardware drivers, and URDF assets for
