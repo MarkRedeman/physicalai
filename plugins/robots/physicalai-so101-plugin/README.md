@@ -16,7 +16,19 @@ uv add physicalai-so101-plugin
 
 SO-101 robot catalog definitions, hardware drivers, and URDF assets for single-arm and bimanual SO-101 robots, built for [PhysicalAI](https://github.com/openvinotoolkit/physicalai) and integrated with [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio).
 
-![SO-101 robot hardware](docs/so101-hardware.svg)
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/so101-leader-hardware.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/so101-leader-hardware-light.png" />
+    <img alt="SO-101 leader arm" src="docs/so101-leader-hardware.png" width="47%" />
+  </picture>
+  <span>&nbsp;&nbsp;&nbsp;&nbsp;</span>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/so101-hardware.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/so101-hardware-light.png" />
+    <img alt="SO-101 follower arm" src="docs/so101-hardware.png" width="47%" />
+  </picture>
+</div>
 
 ## Supported Hardware
 
