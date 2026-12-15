@@ -5,15 +5,19 @@ sidebar_label: OpenArm
 
 # PhysicalAI OpenArm Plugin
 
-Direct control of [OpenArm](https://github.com/enactic/openarm) arms in
-[PhysicalAI](https://github.com/openvinotoolkit/physicalai) over Damiao motors on
-CAN, with single-arm and bimanual followers and leaders registered in
-[Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio).
-
 [![GitHub](https://img.shields.io/badge/GitHub-Source-181717?logo=github)](https://github.com/openvinotoolkit/physicalai/tree/main/plugins/robots/physicalai-openarm-plugin)
 [![PyPI version](https://img.shields.io/pypi/v/physicalai-openarm-plugin.svg)](https://pypi.org/project/physicalai-openarm-plugin/)
 [![Python versions](https://img.shields.io/pypi/pyversions/physicalai-openarm-plugin.svg)](https://pypi.org/project/physicalai-openarm-plugin/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/openvinotoolkit/physicalai/blob/main/LICENSE)
+
+```bash
+uv add physicalai-openarm-plugin
+```
+
+Direct control of [OpenArm](https://github.com/enactic/openarm) arms in
+[PhysicalAI](https://github.com/openvinotoolkit/physicalai) over Damiao motors on
+CAN, with single-arm and bimanual followers and leaders registered in
+[Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio).
 
 ![OpenArm robot hardware](docs/openarm-hardware.svg)
 
