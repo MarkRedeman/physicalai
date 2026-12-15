@@ -16,7 +16,13 @@ uv add physicalai-stararm-plugin
 
 Fashion Star Arm 102 plugin for [PhysicalAI](https://github.com/openvinotoolkit/physicalai). This package provides Star Arm 102-LD/102-HD leaders and a Star Arm 102-FL follower, and registers all variants with [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio).
 
-![Star Arm robot hardware](docs/stararm-hardware.svg)
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/stararm-hardware.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/stararm-hardware-light.png" />
+    <img alt="Star Arm 102 robot hardware" src="docs/stararm-hardware.png" width="640" />
+  </picture>
+</div>
 
 ## Supported Hardware
 

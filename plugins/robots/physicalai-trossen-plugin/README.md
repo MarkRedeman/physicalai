@@ -16,7 +16,19 @@ uv add physicalai-trossen-plugin
 
 Trossen WidowX AI robot drivers and Physical AI Studio catalog definitions for [PhysicalAI](https://github.com/openvinotoolkit/physicalai) and [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio).
 
-![Trossen WidowX AI robot hardware](docs/trossen-hardware.svg)
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/trossen-leader-hardware.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/trossen-leader-hardware-light.png" />
+    <img alt="Trossen WidowX AI leader arm" src="docs/trossen-leader-hardware.png" width="47%" />
+  </picture>
+  <span>&nbsp;&nbsp;&nbsp;&nbsp;</span>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/trossen-hardware.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/trossen-hardware-light.png" />
+    <img alt="Trossen WidowX AI follower arm" src="docs/trossen-hardware.png" width="47%" />
+  </picture>
+</div>
 
 ## Supported Hardware
 

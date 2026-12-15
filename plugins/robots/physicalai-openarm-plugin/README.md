@@ -19,7 +19,13 @@ Direct control of [OpenArm](https://github.com/enactic/openarm) arms in
 CAN, with single-arm and bimanual followers and leaders registered in
 [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio).
 
-![OpenArm robot hardware](docs/openarm-hardware.svg)
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/openarm-hardware.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/openarm-hardware-light.png" />
+    <img alt="OpenArm bimanual robot hardware" src="docs/openarm-hardware.png" width="640" />
+  </picture>
+</div>
 
 ## Supported Hardware
 

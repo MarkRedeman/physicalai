@@ -16,7 +16,13 @@ uv add physicalai-rebot-b601-plugin
 
 Seeed reBot B601 robot arm plugin for [PhysicalAI](https://github.com/openvinotoolkit/physicalai), the Python library and runtime for robot control, transport, and CLI workflows. It registers with [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio), the application that discovers catalog plugins and provides robot setup, teleoperation, and workflow experiences.
 
-![reBot B601 robot hardware](docs/rebot-b601-hardware.svg)
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/rebot-b601-hardware.png" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/rebot-b601-hardware-light.png" />
+    <img alt="reBot B601 robot hardware" src="docs/rebot-b601-hardware.png" width="640" />
+  </picture>
+</div>
 
 ## Supported Hardware
 
