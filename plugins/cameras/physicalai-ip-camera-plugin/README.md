@@ -10,6 +10,10 @@ sidebar_label: IP Camera
 [![Python versions](https://img.shields.io/pypi/pyversions/physicalai-ip-camera-plugin.svg)](https://pypi.org/project/physicalai-ip-camera-plugin/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/openvinotoolkit/physicalai/blob/main/LICENSE)
 
+```bash
+uv add physicalai-ip-camera-plugin
+```
+
 IP camera driver and catalog integration for [PhysicalAI](https://github.com/openvinotoolkit/physicalai) and [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio). It registers the stable `ipcam` camera type and builds Runtime `IPCamera` instances from a stream endpoint and requested width, height, and FPS.
 
 ![IP Camera network stream setup](docs/ip-camera-hardware.svg)

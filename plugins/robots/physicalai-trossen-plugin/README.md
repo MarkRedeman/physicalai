@@ -10,6 +10,10 @@ sidebar_label: Trossen
 [![Python versions](https://img.shields.io/pypi/pyversions/physicalai-trossen-plugin.svg)](https://pypi.org/project/physicalai-trossen-plugin/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/openvinotoolkit/physicalai/blob/main/LICENSE)
 
+```bash
+uv add physicalai-trossen-plugin
+```
+
 Trossen WidowX AI robot drivers and Physical AI Studio catalog definitions for [PhysicalAI](https://github.com/openvinotoolkit/physicalai) and [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio).
 
 ![Trossen WidowX AI robot hardware](docs/trossen-hardware.svg)

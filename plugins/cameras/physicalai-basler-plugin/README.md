@@ -10,6 +10,10 @@ sidebar_label: Basler
 [![Python versions](https://img.shields.io/pypi/pyversions/physicalai-basler-plugin.svg)](https://pypi.org/project/physicalai-basler-plugin/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/openvinotoolkit/physicalai/blob/main/LICENSE)
 
+```bash
+uv add physicalai-basler-plugin
+```
+
 Basler industrial camera driver and catalog integration for [PhysicalAI](https://github.com/openvinotoolkit/physicalai) and [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio). It registers the stable `basler` camera type, discovers cameras by serial number, and builds Runtime `BaslerCamera` instances.
 
 ![Basler camera hardware](docs/basler-hardware.svg)

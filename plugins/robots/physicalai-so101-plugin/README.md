@@ -10,6 +10,10 @@ sidebar_label: SO-101
 [![Python versions](https://img.shields.io/pypi/pyversions/physicalai-so101-plugin.svg)](https://pypi.org/project/physicalai-so101-plugin/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/openvinotoolkit/physicalai/blob/main/LICENSE)
 
+```bash
+uv add physicalai-so101-plugin
+```
+
 SO-101 robot catalog definitions, hardware drivers, and URDF assets for single-arm and bimanual SO-101 robots, built for [PhysicalAI](https://github.com/openvinotoolkit/physicalai) and integrated with [Physical AI Studio](https://github.com/open-edge-platform/physical-ai-studio).
 
 ![SO-101 robot hardware](docs/so101-hardware.svg)

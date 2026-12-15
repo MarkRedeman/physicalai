@@ -12,6 +12,10 @@ Intel RealSense RGB-D camera plugin for [PhysicalAI](https://github.com/openvino
 [![Python versions](https://img.shields.io/pypi/pyversions/physicalai-realsense-plugin.svg)](https://pypi.org/project/physicalai-realsense-plugin/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/openvinotoolkit/physicalai/blob/main/LICENSE)
 
+```bash
+uv add physicalai-realsense-plugin
+```
+
 ![RealSense camera hardware](docs/realsense-hardware.svg)
 
 ## Supported Hardware

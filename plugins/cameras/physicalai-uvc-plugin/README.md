@@ -12,6 +12,10 @@ USB Video Class (UVC) camera plugin for [PhysicalAI](https://github.com/openvino
 [![Python versions](https://img.shields.io/pypi/pyversions/physicalai-uvc-plugin.svg)](https://pypi.org/project/physicalai-uvc-plugin/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/openvinotoolkit/physicalai/blob/main/LICENSE)
 
+```bash
+uv add physicalai-uvc-plugin
+```
+
 ![UVC camera hardware](docs/uvc-hardware.svg)
 
 ## Supported Hardware
