@@ -11,6 +11,8 @@ no transparent primitives), which renders the same in MuJoCo and mjviser.
 from __future__ import annotations
 
 import math
+import struct
+import zlib
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "urdf" / "scenes" / "beer_pong" / "assets"
@@ -168,12 +170,52 @@ def water_mesh() -> Mesh:
     return mesh
 
 
+def _write_png(path: Path, width: int, height: int, pixels: list[tuple[int, int, int]]) -> None:
+    """Write an RGB PNG with the standard library only."""
+    raw = bytearray()
+    for row in range(height):
+        raw.append(0)
+        for r, g, b in pixels[row * width : (row + 1) * width]:
+            raw.extend((r, g, b))
+
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        crc = zlib.crc32(kind + body) & 0xFFFFFFFF
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", crc)
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
+
+
+def wood_texture(size: int = 256) -> list[tuple[int, int, int]]:
+    """Return a warm plank-and-grain wood texture, tileable across the table top."""
+    pixels: list[tuple[int, int, int]] = []
+    planks = 2
+    for y in range(size):
+        plank = min(planks - 1, y * planks // size)
+        seam = min(y % (size // planks), (size // planks - 1) - (y % (size // planks)))
+        plank_tone = 0.92 + 0.08 * plank
+        for x in range(size):
+            # Long grain along the table: low-frequency waves plus fine deterministic streaks.
+            grain = 0.5 + 0.5 * math.sin(6.0 * 2.0 * math.pi * (y / size) * planks + 0.15 * math.sin(x * 2.0 * math.pi / size))
+            streak = 0.5 + 0.5 * math.sin(y * 1.37 + x * 0.045 + 1.7 * math.sin(x * 0.073))
+            knot = 0.08 * math.sin(x * 0.021 + y * 0.057)
+            tone = plank_tone * (0.84 + 0.10 * grain + 0.06 * streak + knot)
+            if seam == 0:
+                tone *= 0.62
+            r = int(min(255, max(0, 138 * tone)))
+            g = int(min(255, max(0, 94 * tone)))
+            b = int(min(255, max(0, 54 * tone)))
+            pixels.append((r, g, b))
+    return pixels
+
+
 def main() -> None:
-    """Write both visual meshes into the scene's assets directory."""
+    """Write the visual meshes and wood texture into the scene's assets directory."""
     OUT.mkdir(parents=True, exist_ok=True)
     cup_mesh().write(OUT / "cup_visual.obj", "cup_visual")
     water_mesh().write(OUT / "water_surface.obj", "water_surface")
-    print(f"Wrote beer_pong visual meshes to {OUT}")
+    _write_png(OUT / "wood_table.png", 256, 256, wood_texture())
+    print(f"Wrote beer_pong visual assets to {OUT}")
 
 
 if __name__ == "__main__":

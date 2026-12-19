@@ -43,17 +43,6 @@ RETURN_TIME_S = 1.50
 MAX_THROWS = 40
 """Ball placements in one game before the scripted demonstrator gives up on a stuck rack."""
 
-# (swing duration, release time, landing radius, landing angle at zero aim yaw), in s, s, m and rad.
-# Measured in the composed scene at 50 Hz for the base swing above. The selected options descend
-# steeply enough to fall through a cup's taper instead of hitting its far inner wall. Adding yaw
-# to joint 1 rotates the landing angle by yaw and leaves the radius unchanged.
-RELEASE_OPTIONS = (
-    (0.62, 0.44, 0.7810, 0.0356),
-    (0.54, 0.38, 0.8648, 0.0075),
-    (0.48, 0.34, 0.9429, -0.0082),
-    (0.42, 0.30, 1.0429, -0.0324),
-)
-
 SETTLE_TIME_S = 0.40
 APPROACH_TIME_S = 0.90
 DESCEND_TIME_S = 0.36
@@ -430,7 +419,7 @@ class BeerPongDemonstrator:
             return None
         radius, _, name, x, y = min(choices)
         swing_time, release_time, option_radius, option_angle = min(
-            RELEASE_OPTIONS, key=lambda option: abs(option[2] - radius)
+            self.task.release_options, key=lambda option: abs(option[2] - radius)
         )
         yaw = float(np.arctan2(y, x) - option_angle)
         windup = WINDUP_Q.copy()

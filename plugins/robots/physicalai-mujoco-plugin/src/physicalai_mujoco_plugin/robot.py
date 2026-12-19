@@ -225,6 +225,8 @@ class MuJoCoRobot(OperatorControls):
         self._objects = SceneObjects(self._area, self._state_lock)
         self._cameras = CameraService(self._camera_arg or [])
         self._viewer: ViewerService | None = None
+        self._visual_revision = 0
+        """Scene task visual revision last shown; a change rebuilds the browser viewer."""
         self._http_server: HttpServer | None = None
         self._watcher: SceneXmlWatcher | None = None
         self._scene_edit_deferred = False
@@ -304,6 +306,7 @@ class MuJoCoRobot(OperatorControls):
                 to_units=self._targets_to_units,
             )
         self._sim = sim
+        self._visual_revision = int(getattr(sim.on_reset, "visual_revision", 0))
         if self._substeps_arg is None:
             self._substeps = max(1, round(1.0 / (self._rate_hz * float(sim.model.opt.timestep))))
         self._last_sim_time = float(sim.data.time)
@@ -652,6 +655,7 @@ class MuJoCoRobot(OperatorControls):
                 self._replay = None
                 self._automation.book.set_busy(None)  # type: ignore[union-attr]
             self._sim = sim
+            self._visual_revision = int(getattr(sim.on_reset, "visual_revision", 0))
             self._scene_config = scene
             self._last_sim_time = None
             self._base_status = sim.bases.status()
@@ -787,6 +791,11 @@ class MuJoCoRobot(OperatorControls):
                 self._reset()
             self._objects.apply_held(model, data)
         self._objects.publish(data)
+        visual_revision = int(getattr(sim.on_reset, "visual_revision", 0))
+        if visual_revision != self._visual_revision:
+            self._visual_revision = visual_revision
+            if self._viewer is not None:
+                self._viewer.rebuild(model, data)
         if self._viewer is not None:
             if not self._viewer.sync(data):
                 self._viewer, self._enable_viewer = None, False

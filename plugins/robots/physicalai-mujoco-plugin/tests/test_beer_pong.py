@@ -22,6 +22,10 @@ from physicalai_mujoco_plugin.beer_pong import (
     CUP_JITTER_XY,
     CUP_JOINTS,
     CUP_LAYOUT,
+    LARGE_CUP_LAYOUT,
+    LARGE_RACK,
+    TABLE_STYLE_MATERIALS,
+    TABLE_VARIANTS,
     BeerPongEpisode,
     BeerPongTask,
     cup_local,
@@ -85,14 +89,15 @@ def _cup_drop(task: BeerPongTask, sim, cup_name: str = CUP_BODIES[0], velocity=(
 
 class TestScene:
     def test_registered_for_one_rebot(self) -> None:
-        scene = get_scene("beer_pong")
-        assert scene.robots == ("rebot_b601",)
-        assert scene.arm_counts == (1,)
-        assert scene.free_joints == (BALL_JOINT, *CUP_JOINTS)
-        assert scene.target_bodies == CUP_BODIES
-        assert scene.overview_styles == ("shoulder", "front")
-        assert "beer_pong" in list_scenes_for(REBOT, 1)
-        assert "beer_pong" not in list_scenes_for(REBOT, 2)
+        for scene_id in ("beer_pong", "beer_pong_large"):
+            scene = get_scene(scene_id)
+            assert scene.robots == ("rebot_b601",)
+            assert scene.arm_counts == (1,)
+            assert scene.free_joints == (BALL_JOINT, *CUP_JOINTS)
+            assert scene.target_bodies == CUP_BODIES
+            assert scene.overview_styles == ("shoulder", "front")
+            assert scene_id in list_scenes_for(REBOT, 1)
+            assert scene_id not in list_scenes_for(REBOT, 2)
 
     def test_compiled_model_holds_the_ball_and_ten_filled_cups(self, sim) -> None:
         model = sim.model
@@ -110,6 +115,59 @@ class TestScene:
         assert model.geom_type[ball_geom] == mujoco.mjtGeom.mjGEOM_SPHERE
         assert model.geom_size[ball_geom][0] == pytest.approx(BALL_RADIUS)
 
+
+    def test_table_visual_variants_switch_materials_and_revision(self, sim) -> None:
+        task = _reset(sim, 0)
+        assert task.table_variant in TABLE_VARIANTS
+        for variant in TABLE_VARIANTS:
+            task.set_table_variant(variant)
+            before = task.visual_revision
+            task(sim.model, sim.data, np.random.default_rng(0))
+            assert task.table_variant == variant
+            for geom_name, role in (("table_top", "top"), ("table_leg_1", "leg"), ("table_line_x_pos", "line")):
+                geom = sim.model.geom(geom_name).id
+                material = sim.model.material(int(sim.model.geom_matid[geom])).name
+                assert material == TABLE_STYLE_MATERIALS[variant][role]
+            assert task.visual_revision == before + 1
+        # Forcing the same variant again does not ask the viewer to rebuild.
+        before = task.visual_revision
+        task.set_table_variant("wood")
+        task(sim.model, sim.data, np.random.default_rng(0))
+        assert task.visual_revision == before
+
+    def test_table_visual_randomly_varies_by_seed(self, sim) -> None:
+        _reset(sim, 0).set_table_variant(None)
+        variants = {_reset(sim, seed).table_variant for seed in range(12)}
+        assert len(variants) > 1
+        assert variants <= set(TABLE_VARIANTS)
+
+    def test_large_scene_resizes_table_and_uses_the_far_rack(self) -> None:
+        scene = get_scene("beer_pong_large")
+        large_sim = load_sim(
+            scene.scene_xml_path,
+            scene,
+            REBOT,
+            unit="degrees",
+            torque_mode="pd",
+            rng=np.random.default_rng(0),
+            reseed=lambda: None,
+            arms=1,
+        )
+        task = large_sim.on_reset
+        task.set_table_variant("wood")
+        task(large_sim.model, large_sim.data, np.random.default_rng(0))
+        assert isinstance(task, BeerPongTask)
+        assert task.rack_layout is LARGE_RACK
+        assert task.release_options == LARGE_RACK.release_options
+        top = large_sim.model.geom("table_top").id
+        start = -0.20
+        end = LARGE_RACK.table_end_x
+        assert large_sim.model.geom_pos[top][0] == pytest.approx(0.5 * (start + end))
+        assert large_sim.model.geom_size[top][0] == pytest.approx(0.5 * (end - start))
+        for position, nominal in zip(task.cup_positions, LARGE_CUP_LAYOUT, strict=True):
+            assert abs(position[0] - nominal[0]) <= CUP_JITTER_XY + 1e-9
+            assert abs(position[1] - nominal[1]) <= CUP_JITTER_XY + 1e-9
+        assert task.table_variant == "wood"
 
 class TestTask:
     def test_reset_places_a_jittered_non_overlapping_ten_cup_pyramid(self, sim) -> None:

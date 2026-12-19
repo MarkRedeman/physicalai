@@ -51,7 +51,7 @@ CUP_BOTTOM = 0.005
 CUP_WATER_Z = 0.062
 """Height of the simplified water surface above the cup base."""
 
-CUP_LAYOUT = (
+PRACTICE_CUP_LAYOUT = (
     (0.7910, 0.0000),
     (0.8724, -0.0650),
     (0.8724, 0.0650),
@@ -63,13 +63,88 @@ CUP_LAYOUT = (
     (1.0509, 0.0650),
     (1.0509, 0.1950),
 )
-"""Nominal positions of the ten cups in metres: a 1-2-3-4 pyramid from near to far.
+"""Nominal positions of the ten cups on the 1.45 m practice table: rows of 1, 2, 3 and 4.
 
 The row radii from the robot are about 0.791, 0.875, 0.955-0.964 and 1.053-1.069 m, matching the
-four calibrated release choices in :mod:`physicalai_mujoco_plugin.beer_pong_demo`. The landing
-point is kept a little short of each cup centre so a steeply descending ball stays inside the
-taper.
+four calibrated release choices for this rack. Landing slightly short of each cup centre keeps a
+steeply descending ball inside the cup's taper.
 """
+
+LARGE_CUP_LAYOUT = (
+    (0.8748, 0.0000),
+    (0.9680, -0.0650),
+    (0.9680, 0.0650),
+    (1.1375, -0.1300),
+    (1.1375, 0.0000),
+    (1.1375, 0.1300),
+    (1.2385, -0.1950),
+    (1.2385, -0.0650),
+    (1.2385, 0.0650),
+    (1.2385, 0.1950),
+)
+"""Nominal positions of the ten cups on the 1.70 m large table.
+
+The rows reach about 0.875, 0.970, 1.137-1.145 and 1.240-1.254 m from the robot. These are the
+farthest radial choices that still enter a regulation cup reliably with the B601 swing; the
+table extends to x = 1.50 m so the rack still sits near its far end.
+"""
+
+CUP_LAYOUT = PRACTICE_CUP_LAYOUT
+"""The practice rack, kept as the default position list for callers that do not choose a layout."""
+
+TABLE_VARIANTS = ("blue", "white", "wood")
+"""Table visuals the task chooses among on rack resets."""
+
+TABLE_STYLE_MATERIALS = {
+    "blue": {"top": "table_top", "leg": "table_leg", "line": "line_white"},
+    "white": {"top": "table_white", "leg": "table_leg_white", "line": "line_dark"},
+    "wood": {"top": "table_wood", "leg": "table_leg_wood", "line": "line_white"},
+}
+"""Per visual variant, the material assigned to the table top, legs and boundary lines."""
+
+TABLE_START_X = -0.20
+"""Near edge of every table, in metres. The far edge and length change with the rack preset."""
+
+
+@dataclass(frozen=True)
+class RackLayout:
+    """One table size with its nominal cup rack and calibrated throw choices."""
+
+    name: str
+    table_end_x: float
+    cup_layout: tuple[tuple[float, float], ...]
+    release_options: tuple[tuple[float, float, float, float], ...]
+    """``(swing time, release time, landing radius, landing angle)`` options, one per row."""
+
+
+PRACTICE_RACK = RackLayout(
+    name="practice",
+    table_end_x=1.25,
+    cup_layout=PRACTICE_CUP_LAYOUT,
+    release_options=(
+        (0.62, 0.44, 0.7810, 0.0356),
+        (0.54, 0.38, 0.8648, 0.0075),
+        (0.48, 0.34, 0.9429, -0.0082),
+        (0.42, 0.30, 1.0429, -0.0324),
+    ),
+)
+"""The original 1.45 m practice table, reaching 1.25 m along x."""
+
+LARGE_RACK = RackLayout(
+    name="large",
+    table_end_x=1.50,
+    cup_layout=LARGE_CUP_LAYOUT,
+    release_options=(
+        (0.54, 0.38, 0.8648, 0.0075),
+        (0.46, 0.34, 0.9602, 0.0360),
+        (0.38, 0.28, 1.1275, -0.0249),
+        (0.34, 0.26, 1.2302, -0.0170),
+    ),
+)
+"""The 1.70 m table, reaching 1.50 m along x, with a rack at the far end of the reliable range."""
+
+RACK_LAYOUTS = {layout.name: layout for layout in (PRACTICE_RACK, LARGE_RACK)}
+"""Table and rack presets by name (``practice`` or ``large``)."""
 
 CUP_JITTER_XY = 0.004
 """Each cup's rest position is perturbed by at most this many metres in x and y at every rack reset."""
@@ -224,7 +299,7 @@ def sample_ball_position(
     Returns:
         ``(x, y)`` in metres.
     """
-    cups = tuple(CUP_LAYOUT if cup_positions is None else cup_positions)
+    cups = tuple(PRACTICE_CUP_LAYOUT if cup_positions is None else cup_positions)
     clear_cup = CUP_TOP_RADIUS + BALL_RADIUS + CUP_CLEARANCE
     best: tuple[float, float] | None = None
     best_score = -np.inf
@@ -244,17 +319,19 @@ def sample_ball_position(
     return best
 
 
-def sample_cup_positions(rng: np.random.Generator) -> tuple[tuple[float, float], ...]:
-    """Return the nominal 10-cup rack with each cup slightly perturbed in x and y.
+def sample_cup_positions(
+    rng: np.random.Generator, layout: tuple[tuple[float, float], ...] = PRACTICE_CUP_LAYOUT
+) -> tuple[tuple[float, float], ...]:
+    """Return *layout* with each cup slightly perturbed in x and y.
 
     A jittered candidate that would start overlapping an earlier cup is redrawn; if none fits
     after a few tries, the nominal spot is kept.
 
     Returns:
-        One ``(x, y)`` position per cup, in :data:`CUP_LAYOUT` order.
+        One ``(x, y)`` position per cup, in *layout* order.
     """
     positions: list[tuple[float, float]] = []
-    for base_x, base_y in CUP_LAYOUT:
+    for base_x, base_y in layout:
         chosen = (base_x, base_y)
         for _ in range(50):
             x = base_x + float(rng.uniform(-CUP_JITTER_XY, CUP_JITTER_XY))
@@ -264,6 +341,71 @@ def sample_cup_positions(rng: np.random.Generator) -> tuple[tuple[float, float],
                 break
         positions.append(chosen)
     return tuple(positions)
+
+
+def apply_table_geometry(model: object, table_end_x: float) -> None:
+    """Resize and reposition the fixed table top, legs and boundary lines to *table_end_x*.
+
+    The table starts at :data:`TABLE_START_X`; the width, height and thickness stay fixed.
+    """
+    import mujoco  # noqa: PLC0415
+
+    def geom(name: str) -> int:
+        identifier = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, name))
+        if identifier < 0:
+            msg = f"The beer_pong model has no geom {name!r}"
+            raise ValueError(msg)
+        return identifier
+
+    center_x = 0.5 * (TABLE_START_X + table_end_x)
+    half_length = 0.5 * (table_end_x - TABLE_START_X)
+    top = geom("table_top")
+    model.geom_pos[top, 0] = center_x
+    model.geom_size[top, 0] = half_length
+    for name in ("table_leg_1", "table_leg_2"):
+        model.geom_pos[geom(name), 0] = TABLE_START_X + 0.06
+    for name in ("table_leg_3", "table_leg_4"):
+        model.geom_pos[geom(name), 0] = table_end_x - 0.06
+    for name in ("table_line_y_pos", "table_line_y_neg"):
+        identifier = geom(name)
+        model.geom_pos[identifier, 0] = center_x
+        model.geom_size[identifier, 0] = half_length - 0.01
+    model.geom_pos[geom("table_line_x_neg"), 0] = TABLE_START_X + 0.015
+    model.geom_pos[geom("table_line_x_pos"), 0] = table_end_x - 0.015
+
+
+def apply_table_style(model: object, variant: str) -> None:
+    """Assign *variant*'s materials to the table top, legs and boundary lines.
+
+    Raises:
+        ValueError: If *variant* is unknown or the model lacks a named geom or material.
+    """
+    import mujoco  # noqa: PLC0415
+
+    if variant not in TABLE_STYLE_MATERIALS:
+        msg = f"Unknown beer_pong table variant {variant!r}; choose one of {TABLE_VARIANTS}"
+        raise ValueError(msg)
+
+    def material(name: str) -> int:
+        identifier = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_MATERIAL, name))
+        if identifier < 0:
+            msg = f"The beer_pong model has no material {name!r}"
+            raise ValueError(msg)
+        return identifier
+
+    def geom(name: str) -> int:
+        identifier = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, name))
+        if identifier < 0:
+            msg = f"The beer_pong model has no geom {name!r}"
+            raise ValueError(msg)
+        return identifier
+
+    names = TABLE_STYLE_MATERIALS[variant]
+    model.geom_matid[geom("table_top")] = material(names["top"])
+    for leg in ("table_leg_1", "table_leg_2", "table_leg_3", "table_leg_4"):
+        model.geom_matid[geom(leg)] = material(names["leg"])
+    for line in ("table_line_y_pos", "table_line_y_neg", "table_line_x_neg", "table_line_x_pos"):
+        model.geom_matid[geom(line)] = material(names["line"])
 
 
 class BeerPongTask:
@@ -281,12 +423,26 @@ class BeerPongTask:
         *,
         place_home: Callable[[object, object], None] | None = None,
         robot_roots: tuple[int, ...] = (),
+        rack_layout: str = "practice",
+        table_variant: str | None = None,
     ) -> None:
+        if rack_layout not in RACK_LAYOUTS:
+            msg = f"Unknown beer_pong rack layout {rack_layout!r}; choose one of {tuple(RACK_LAYOUTS)}"
+            raise ValueError(msg)
+        if table_variant is not None and table_variant not in TABLE_VARIANTS:
+            msg = f"Unknown beer_pong table variant {table_variant!r}; choose one of {TABLE_VARIANTS}"
+            raise ValueError(msg)
         self._place_home = place_home
         self._robot_roots = tuple(robot_roots)
+        self._rack = RACK_LAYOUTS[rack_layout]
+        self._table_variant = table_variant
+        self.table_variant: str | None = None
+        """The table visual applied at the last reset (``blue``, ``white`` or ``wood``)."""
+        self.visual_revision = 0
+        """Increments whenever the table visual changes, so a browser viewer can rebuild."""
         self._rng: np.random.Generator | None = None
         self._active: list[str] = list(CUP_BODIES)
-        self.cup_positions: tuple[tuple[float, float], ...] = CUP_LAYOUT
+        self.cup_positions: tuple[tuple[float, float], ...] = self._rack.cup_layout
         self._entered: dict[str, bool] = {}
         self._previous_local: dict[str, np.ndarray] = {}
         self._scored_this_throw = False
@@ -307,6 +463,23 @@ class BeerPongTask:
         return tuple(self._active)
 
     @property
+    def rack_layout(self) -> RackLayout:
+        """The table size and rack preset this task uses."""
+        return self._rack
+
+    @property
+    def release_options(self) -> tuple[tuple[float, float, float, float], ...]:
+        """The calibrated throw options for this task's rack preset."""
+        return self._rack.release_options
+
+    def set_table_variant(self, variant: str | None) -> None:
+        """Force later rack resets to *variant*, or ``None`` to choose one at random."""
+        if variant is not None and variant not in TABLE_VARIANTS:
+            msg = f"Unknown beer_pong table variant {variant!r}; choose one of {TABLE_VARIANTS}"
+            raise ValueError(msg)
+        self._table_variant = variant
+
+    @property
     def game_complete(self) -> bool:
         """Whether all ten cups have been removed."""
         return not self._active
@@ -317,12 +490,22 @@ class BeerPongTask:
             self._place_home(model, data)
 
     def __call__(self, model: object, data: object, rng: np.random.Generator) -> None:
-        """Full reset: arm home, nine upright cups, fresh ball and a cleared score."""
+        """Full reset: table and visual, arm home, ten upright cups, fresh ball and a cleared score."""
         import mujoco  # noqa: PLC0415
 
         self._rng = rng
         self.home_arm(model, data)
-        self.cup_positions = sample_cup_positions(rng)
+        apply_table_geometry(model, self._rack.table_end_x)
+        variant = (
+            self._table_variant
+            if self._table_variant is not None
+            else TABLE_VARIANTS[int(rng.integers(0, len(TABLE_VARIANTS)))]
+        )
+        if variant != self.table_variant:
+            apply_table_style(model, variant)
+            self.table_variant = variant
+            self.visual_revision += 1
+        self.cup_positions = sample_cup_positions(rng, self._rack.cup_layout)
         for name, (x, y) in zip(CUP_BODIES, self.cup_positions, strict=True):
             _set_free_pose(model, data, f"{name}:joint", (x, y, 0.0))
         self._active = list(CUP_BODIES)
@@ -458,6 +641,8 @@ class BeerPongTask:
             "active_cups": list(self._active),
             "cup_count": CUP_COUNT,
             "cup_positions": [list(position) for position in self.cup_positions],
+            "table_layout": self._rack.name,
+            "table_variant": self.table_variant,
             "score": self.score,
             "throws": self.throws,
             "cups_remaining": len(self._active),
@@ -577,9 +762,20 @@ __all__ = [
     "CUP_WALL",
     "CUP_WATER_Z",
     "FLOOR_Z",
+    "LARGE_CUP_LAYOUT",
+    "LARGE_RACK",
+    "PRACTICE_CUP_LAYOUT",
+    "PRACTICE_RACK",
+    "RACK_LAYOUTS",
+    "TABLE_START_X",
+    "TABLE_STYLE_MATERIALS",
+    "TABLE_VARIANTS",
     "BeerPongEpisode",
     "BeerPongState",
     "BeerPongTask",
+    "RackLayout",
+    "apply_table_geometry",
+    "apply_table_style",
     "cup_inner_radius",
     "cup_local",
     "sample_ball_position",

@@ -615,8 +615,10 @@ def _bucket_sort_reset(
     )
 
 
-def _beer_pong_reset(home: tuple[tuple[str, float], ...], roots: tuple[int, ...]) -> ResetFn:
-    """Build the beer-pong reset: arm at home, cup upright, ball at a random reachable spot.
+def _beer_pong_reset(
+    home: tuple[tuple[str, float], ...], roots: tuple[int, ...], rack_layout: str = "practice"
+) -> ResetFn:
+    """Build the beer-pong reset for one table preset: arm home, cups upright, fresh ball and table visual.
 
     Returns:
         A reset callback for the scene.
@@ -625,7 +627,7 @@ def _beer_pong_reset(home: tuple[tuple[str, float], ...], roots: tuple[int, ...]
     def place_home(model: object, data: object) -> None:
         _set_arm_pose(model, data, home)
 
-    return BeerPongTask(place_home=place_home, robot_roots=roots)
+    return BeerPongTask(place_home=place_home, robot_roots=roots, rack_layout=rack_layout)
 
 
 def _conveyor_sort_reset(home: tuple[tuple[str, float], ...]) -> ResetFn:
@@ -804,6 +806,26 @@ _SCENES: dict[str, SceneConfig] = {
         front_view=FrontView(distance=1.8, aim=(0.45, 0.0, 0.12), elevation_deg=38.0),
         viewer_view=ViewerView(position=(-0.55, 1.15, 0.95), look_at=(0.42, 0.0, 0.18), fov_deg=50.0),
     ),
+    "beer_pong_large": SceneConfig(
+        scene_id="beer_pong_large",
+        display_name="Beer Pong (Large Table)",
+        description="Play beer pong on a 1.70 m table; cups sit at the far end of the reliable throw range",
+        scene_xml_relpath="scenes/beer_pong/scene.xml",
+        free_joints=(BEER_PONG_BALL_JOINT, *BEER_PONG_CUP_JOINTS),
+        target_bodies=BEER_PONG_CUP_BODIES,
+        spawn_center=(0.30, 0.0),
+        spawn_min_r=0.05,
+        spawn_max_r=0.16,
+        spawn_angle_half_deg=60.0,
+        target_min_sep=0.10,
+        robots=("rebot_b601",),
+        arm_counts=(1,),
+        layout="fixed",
+        profile_home_qpos=(("rebot_b601", bucket_sort_home("rebot_b601")),),
+        floor_depth=0.75,
+        front_view=FrontView(distance=2.15, aim=(0.55, 0.0, 0.12), elevation_deg=38.0),
+        viewer_view=ViewerView(position=(-0.85, 1.45, 1.10), look_at=(0.55, 0.0, 0.20), fov_deg=55.0),
+    ),
     "openarm_cell": SceneConfig(
         scene_id="openarm_cell",
         display_name="OpenArm Cell",
@@ -844,6 +866,9 @@ _RESET_FUNCTIONS: dict[str, Callable[[SceneConfig, RobotProfile, int, tuple[int,
         scene.home_pose(arms, profile), roots, scene.task_layout(profile, arms)
     ),
     "beer_pong": lambda scene, profile, arms, roots: _beer_pong_reset(scene.home_pose(arms, profile), roots),
+    "beer_pong_large": lambda scene, profile, arms, roots: _beer_pong_reset(
+        scene.home_pose(arms, profile), roots, "large"
+    ),
 }
 """Reset builders by scene id, for the scene, the profile, its number of arms and the root body of every robot."""
 

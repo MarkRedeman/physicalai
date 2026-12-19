@@ -32,15 +32,15 @@ CONTROL_DT = 0.02
 """50 Hz control, matching the plugin's default owner loop."""
 
 
-def _build(seed: int) -> tuple[object, object, BeerPongTask, np.random.Generator]:
+def _build(seed: int, scene_id: str = "beer_pong") -> tuple[object, object, BeerPongTask, np.random.Generator]:
     profile = get_profile("rebot_b601")
-    scene = get_scene("beer_pong")
+    scene = get_scene(scene_id)
     composed = compose_scene(scene.scene_xml_path, profile, scene_layout=scene.layout_for(profile, 1, "shoulder"))
     model = composed.model
     data = mujoco.MjData(model)
-    reset = get_reset_fn("beer_pong", profile, 1, robot_roots(model, composed.robots))
+    reset = get_reset_fn(scene_id, profile, 1, robot_roots(model, composed.robots))
     if reset is None or not isinstance(reset, BeerPongTask):
-        msg = "beer_pong has no BeerPongTask reset"
+        msg = f"{scene_id} has no BeerPongTask reset"
         raise RuntimeError(msg)
     rng = np.random.default_rng(seed)
     reset(model, data, rng)
@@ -54,9 +54,10 @@ def run(
     video: Path | None = None,
     fps: int = 30,
     max_episode_s: float = 180.0,
+    scene_id: str = "beer_pong",
 ) -> Counter[str]:
     """Run *episodes* episodes and return the outcome counts."""
-    model, data, task, rng = _build(seed)
+    model, data, task, rng = _build(seed, scene_id)
     demo = BeerPongDemonstrator(model, task)
     substeps = max(1, round(CONTROL_DT / float(model.opt.timestep)))
 
@@ -118,10 +119,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--episodes", type=int, default=5)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--scene", choices=("beer_pong", "beer_pong_large"), default="beer_pong")
     parser.add_argument("--video", type=Path)
     parser.add_argument("--fps", type=int, default=30)
     args = parser.parse_args()
-    outcomes = run(args.episodes, args.seed, video=args.video, fps=args.fps)
+    outcomes = run(args.episodes, args.seed, video=args.video, fps=args.fps, scene_id=args.scene)
     total = sum(outcomes.values())
     print("outcomes:", dict(outcomes), f"success rate {outcomes['success']}/{total}")
 
