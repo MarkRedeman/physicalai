@@ -549,6 +549,8 @@ def _episode_markdown(episode: Mapping[str, Any]) -> str:
         lines.extend([
             f"**Ball:** ({float(ball[0]):.2f}, {float(ball[1]):.2f}, {float(ball[2]):.2f}) m",
         ])
+        if state.get("pending_cup"):
+            lines.append(f"**Removing:** {state['pending_cup']} after the rest dwell")
     return "  \n".join(lines)
 
 

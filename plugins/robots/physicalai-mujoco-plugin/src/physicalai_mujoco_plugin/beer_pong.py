@@ -180,6 +180,9 @@ SETTLE_SPIN = 5.0
 RIM_TOLERANCE = 0.003
 """Extra horizontal tolerance at the rim (m) for a ball grazing the inner edge on entry."""
 
+SCORE_DWELL_S = 1.5
+"""How long a resting ball stays in its cup before the cup is removed and the ball reset."""
+
 SUCCESS_DWELL_S = 1.0
 """How long the final cup must have been removed before a new rack is put out."""
 
@@ -261,6 +264,7 @@ class BeerPongState:
     resting: bool
     success: bool
     scored_cup: str | None
+    pending_cup: str | None
     score: int
     cups_remaining: int
     game_complete: bool
@@ -277,6 +281,7 @@ class BeerPongState:
             "resting": self.resting,
             "success": self.success,
             "scored_cup": self.scored_cup,
+            "pending_cup": self.pending_cup,
             "score": self.score,
             "cups_remaining": self.cups_remaining,
             "game_complete": self.game_complete,
@@ -445,7 +450,8 @@ class BeerPongTask:
         self.cup_positions: tuple[tuple[float, float], ...] = self._rack.cup_layout
         self._entered: dict[str, bool] = {}
         self._previous_local: dict[str, np.ndarray] = {}
-        self._scored_this_throw = False
+        self._pending_cup: str | None = None
+        self._pending_since: float | None = None
         self.reset_count = 0
         """How many full rack resets have run."""
         self.score = 0
@@ -511,7 +517,8 @@ class BeerPongTask:
         self._active = list(CUP_BODIES)
         self._entered = dict.fromkeys(CUP_BODIES, False)
         self._previous_local = {}
-        self._scored_this_throw = False
+        self._pending_cup = None
+        self._pending_since = None
         self.last_scored_cup = None
         self.score = 0
         self.throws = 0
@@ -537,8 +544,8 @@ class BeerPongTask:
             self._rng = np.random.default_rng()
         self._entered = dict.fromkeys(self._active, False)
         self._previous_local = {}
-        self._scored_this_throw = False
-        self.last_scored_cup = None
+        self._pending_cup = None
+        self._pending_since = None
         self._state = None
         footprint = arm_footprint(model, data, self._robot_roots)
         cup_positions = []
@@ -555,6 +562,8 @@ class BeerPongTask:
         _set_free_pose(model, data, BALL_JOINT, BALL_PARKED_POSITION)
         self._previous_local = {}
         self._entered = dict.fromkeys(self._active, False)
+        self._pending_cup = None
+        self._pending_since = None
 
     def evaluate(self, model: object, data: object) -> BeerPongState:
         """Update entry history, remove a scored cup and return the current state."""
@@ -593,28 +602,64 @@ class BeerPongTask:
                 in_cup_any = True
                 ball_local_xy = (float(local[0]), float(local[1]))
 
-        if not self._scored_this_throw:
+        now = float(data.time)
+        removed_this_tick: str | None = None
+        if self._pending_cup is not None:
+            pending = self._pending_cup
+            if not inside.get(pending, False) or not resting or pending not in self._active:
+                self._pending_cup = None
+                self._pending_since = None
+            elif self._pending_since is not None and now - self._pending_since >= SCORE_DWELL_S:
+                removed_this_tick = pending
+                self._pending_cup = None
+                self._pending_since = None
+
+        if removed_this_tick is not None:
+            self.last_scored_cup = removed_this_tick
+            self.score += 1
+            self._park_cup(model, data, removed_this_tick)
+            if self._active:
+                self._place_ball(model, data)
+            else:
+                _set_free_pose(model, data, BALL_JOINT, BALL_PARKED_POSITION)
+                self._previous_local = {}
+                self._entered = {}
+            mujoco.mj_forward(model, data)
+            new_ball = np.asarray(data.xpos[ball_body], dtype=np.float64)
+            state = BeerPongState(
+                in_cup=False,
+                entered=False,
+                resting=False,
+                success=True,
+                scored_cup=removed_this_tick,
+                pending_cup=None,
+                score=self.score,
+                cups_remaining=len(self._active),
+                game_complete=not self._active,
+                ball_position=(float(new_ball[0]), float(new_ball[1]), float(new_ball[2])),
+                ball_speed=0.0,
+                active_cups=tuple(self._active),
+                ball_in_cup_xy=None,
+            )
+            self._state = state
+            return state
+
+        if self._pending_cup is None:
             scored_name = next(
                 (name for name in self._active if inside.get(name, False) and self._entered.get(name, False) and resting),
                 None,
             )
             if scored_name is not None:
-                self._scored_this_throw = True
-                self.last_scored_cup = scored_name
-                self.score += 1
-                self._park_cup(model, data, scored_name)
-                mujoco.mj_forward(model, data)
+                self._pending_cup = scored_name
+                self._pending_since = now
 
-        scored_name = self.last_scored_cup if self._scored_this_throw else None
-        success = self._scored_this_throw
-        in_cup = in_cup_any or success
-        entered = entered_any or success
         state = BeerPongState(
-            in_cup=in_cup,
-            entered=entered,
+            in_cup=in_cup_any,
+            entered=entered_any,
             resting=resting,
-            success=success,
-            scored_cup=scored_name,
+            success=False,
+            scored_cup=None,
+            pending_cup=self._pending_cup,
             score=self.score,
             cups_remaining=len(self._active),
             game_complete=not self._active,
@@ -767,6 +812,7 @@ __all__ = [
     "PRACTICE_CUP_LAYOUT",
     "PRACTICE_RACK",
     "RACK_LAYOUTS",
+    "SCORE_DWELL_S",
     "TABLE_START_X",
     "TABLE_STYLE_MATERIALS",
     "TABLE_VARIANTS",

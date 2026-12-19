@@ -24,6 +24,7 @@ from physicalai_mujoco_plugin.beer_pong import (
     CUP_LAYOUT,
     LARGE_CUP_LAYOUT,
     LARGE_RACK,
+    SCORE_DWELL_S,
     TABLE_STYLE_MATERIALS,
     TABLE_VARIANTS,
     BeerPongEpisode,
@@ -202,19 +203,42 @@ class TestTask:
         assert max(ys) - min(ys) > 0.10
         assert len(set(positions)) > 8
 
-    def test_scores_and_removes_one_cup_per_resting_ball(self, sim) -> None:
+    def test_scores_waits_then_removes_cup_and_resets_ball_together(self, sim) -> None:
         task = _reset(sim, 0)
         cup_name = task.active_cups[0]
+        throws_before = task.throws
         state = _cup_drop(task, sim, cup_name)
+        assert state.pending_cup == cup_name
+        assert not state.success
+        assert state.score == 0
+        assert cup_name in task.active_cups
+        assert task.throws == throws_before
+
+        sim.data.time += SCORE_DWELL_S - 0.1
+        state = task.evaluate(sim.model, sim.data)
+        assert state.pending_cup == cup_name
+        assert not state.success
+        assert cup_name in task.active_cups
+        assert state.in_cup
+
+        sim.data.time += 0.2
+        state = task.evaluate(sim.model, sim.data)
         assert state.success
         assert state.scored_cup == cup_name
+        assert state.pending_cup is None
         assert state.score == 1
         assert state.cups_remaining == CUP_COUNT - 1
         assert CUP_COUNT - 1 == len(task.active_cups)
         assert cup_name not in task.active_cups
         assert not state.game_complete
+        # The old ball went with the cup; a fresh ball is already at a new table spot.
+        assert task.throws == throws_before + 1
+        ball = sim.data.xpos[sim.model.body("ball").id]
+        assert state.ball_position == pytest.approx(tuple(float(v) for v in ball))
+        assert ball[2] == pytest.approx(BALL_RADIUS + 0.0005, abs=1e-3)
+        assert task.spawn_position is not None
+        assert np.hypot(ball[0] - task.spawn_position[0], ball[1] - task.spawn_position[1]) < 1e-3
 
-        task.reset_ball(sim.model, sim.data, np.random.default_rng(1))
         state = task.evaluate(sim.model, sim.data)
         assert not state.success and state.score == 1
 
@@ -223,6 +247,7 @@ class TestTask:
         cup_name = task.active_cups[0]
         state = _cup_drop(task, sim, cup_name, velocity=(0.25, 0.0, 0.0))
         assert state.in_cup and not state.resting
+        assert state.pending_cup is None
         assert not state.success
         assert len(task.active_cups) == CUP_COUNT
 
@@ -259,10 +284,14 @@ class TestTask:
             cup_name = task.active_cups[0]
             _cup_drop(task, sim, cup_name)
             episode.update(sim.model, sim.data)
+            assert task.score == index
+            sim.data.time += SCORE_DWELL_S + 0.01
+            state = task.evaluate(sim.model, sim.data)
+            assert state.success
             assert task.score == index + 1
+            episode.update(sim.model, sim.data)
             if index < CUP_COUNT - 1:
                 assert episode.status()["phase"] == "idle"
-                task.reset_ball(sim.model, sim.data, np.random.default_rng(index + 10))
         assert task.game_complete
         assert episode.status()["success"]
         sim.data.time += 0.6

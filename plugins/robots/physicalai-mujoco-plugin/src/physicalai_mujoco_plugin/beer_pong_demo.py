@@ -51,7 +51,7 @@ GRASP_HOLD_S = 0.16
 LIFT_TIME_S = 0.60
 WINDUP_TIME_S = 1.20
 WINDUP_HOLD_S = 0.40
-FOLLOW_TIME_S = 2.50
+FOLLOW_TIME_S = 5.00
 RESET_DELAY_S = 0.60
 
 Phase = Literal[
@@ -204,6 +204,7 @@ class BeerPongDemonstrator:
         self._target_cup: str | None = None
         self._score_before = 0
         self._throws = 0
+        self._ball_pending_reset = False
         self._start = np.concatenate([self._home, [GRIP_OPEN]])
         self._end = self._start.copy()
         self._duration = 1.0
@@ -245,6 +246,7 @@ class BeerPongDemonstrator:
         self._target_cup = None
         self._score_before = 0
         self._throws = 0
+        self._ball_pending_reset = False
         self._start = np.concatenate([self._home, [GRIP_OPEN]])
         self._end = self._start.copy()
         self._hold_target = self._start.copy()
@@ -308,6 +310,7 @@ class BeerPongDemonstrator:
         self._target_cup = None
         self._score_before = self.task.score
         self._throws = 0
+        self._ball_pending_reset = False
         self._reset_requested = False
 
     def _target_for_now(self) -> np.ndarray:
@@ -366,22 +369,31 @@ class BeerPongDemonstrator:
                 self._phase_t = 0.0
                 self._hold_target = np.concatenate([self._follow_q, [GRIP_OPEN]])
         elif phase == "follow":
-            if self._phase_t >= FOLLOW_TIME_S:
-                self.task.evaluate(self.model, data)
-                self._hold_target = np.concatenate([self._follow_q, [GRIP_OPEN]])
+            self.task.evaluate(self.model, data)
+            self._hold_target = np.concatenate([self._follow_q, [GRIP_OPEN]])
+            if self.task.score > self._score_before:
+                # The task removed the cup and already placed the next ball (or parked the
+                # ball with the final cup), so only the arm needs to return home.
                 if self.task.game_complete:
                     self.outcome = "success"
                     self.phase = "done"
                     self._phase_t = 0.0
-                    logger.info("Beer pong: all {} cups cleared in {} throws", len(self.task.active_cups) + self.task.score, self._throws)
-                elif self._throws >= MAX_THROWS:
+                    logger.info("Beer pong: all ten cups cleared in {} throws", self._throws)
+                else:
+                    self._ball_pending_reset = False
+                    self._start_move("return", self._follow_q, self._home, GRIP_OPEN, GRIP_OPEN, RETURN_TIME_S)
+            elif self._phase_t >= FOLLOW_TIME_S:
+                if self._throws >= MAX_THROWS:
                     self._fail("too_many_throws")
                 else:
                     self.task.park_ball(self.model, data)
+                    self._ball_pending_reset = True
                     self._start_move("return", self._follow_q, self._home, GRIP_OPEN, GRIP_OPEN, RETURN_TIME_S)
         elif phase == "return":
             if self._phase_t >= RETURN_TIME_S:
-                self.task.reset_ball(self.model, data)
+                if self._ball_pending_reset:
+                    self.task.reset_ball(self.model, data)
+                    self._ball_pending_reset = False
                 self._plan = None
                 self.phase = "settle"
                 self._phase_t = 0.0
