@@ -202,9 +202,9 @@ Record from the dataset page as with a real robot (**Add episode**, **Start epis
 
 The same controls are available over HTTP (see [REST control API](#rest-control-api)) if you want to script resets between episodes.
 
-#### Record the conveyor or bucket_sort autopilot automatically
+#### Record the conveyor, bucket_sort or beer_pong autopilot automatically
 
-In `conveyor_sort` and `bucket_sort`, Physical AI Studio can record what the scripted demonstrator does, with no one teleoperating and no one pressing **Start episode**. Start the simulation from Studio, open the dataset's recording page and use the **Automatic recording** panel. Studio drives the episodes over the simulation's autopilot protocol (see [Autopilot episodes](#autopilot-episodes-autopilotv1)):
+In `conveyor_sort`, `bucket_sort` and `beer_pong`, Physical AI Studio can record what the scripted demonstrator does, with no one teleoperating and no one pressing **Start episode**. Start the simulation from Studio, open the dataset's recording page and use the **Automatic recording** panel. Studio drives the episodes over the simulation's autopilot protocol (see [Autopilot episodes](#autopilot-episodes-autopilotv1)):
 
 - For each episode the simulation lays the scene out (a cleared belt; a reset bucket_sort layout, optionally with a stuck start) with the belt feed held, and reports the episode ready with its instruction. Studio starts recording with that instruction as the task and begins the episode. From then on the demonstrator leads Studio's follower as a virtual leader: it only publishes targets on `GET /leader`, and Studio writes them to the arm. The recorded actions are the demonstrator's commands, so a grasp records the gripper closing past the object, which is what makes a position-controlled gripper squeeze.
 - The simulation decides how each episode ended. A conveyor episode succeeds with no wrong or missed item; a bucket_sort episode once the object has stayed in its bucket for 1 s of simulated time (a success after a retry reports `clean` false). An episode that runs too long (300 s of simulated time on the conveyor, 120 s in bucket_sort) is `stalled`. Studio keeps the successes.
@@ -333,7 +333,7 @@ Every robot but the OpenArm comes from MuJoCo Menagerie (the OpenArm from Enacti
 | ---------------------- | ------------------------------------------------------- | -------------- | ------------------------------------------ | ---- | ------------ |
 | `so101`                | SO-101, matching the real `SO101` driver                | `twin`         | all tabletop scenes                        | 1, 2 | `normalized` |
 | `trossen_wxai`         | Trossen WidowX AI, matching Runtime's `WidowXAI` driver | `twin`         | `single_pick_place`, `bucket_sort`         | 1, 2 | `degrees`    |
-| `rebot_b601`           | Seeed reBot B601-RS, `ReBotB601RS` names                | `twin`         | `single_pick_place`, `bucket_sort` (1 arm) | 1, 2 | `degrees`    |
+| `rebot_b601`           | Seeed reBot B601-RS, `ReBotB601RS` names                | `twin`         | `single_pick_place`, `bucket_sort`, `beer_pong` (1 arm) | 1, 2 | `degrees`    |
 | `franka_fr3`           | Franka Research 3 with hand, matching `FrankaFR3`       | `twin`         | `single_pick_place`, `bucket_sort` (1 arm) | 1, 2 | `degrees`    |
 | `franka_duo`           | Franka FR3 Duo, both arms as one robot (16 channels)    | `twin`         | `single_pick_place`, `bucket_sort`         | 1    | `degrees`    |
 | `openarm`              | OpenArm v2, both arms as one robot (provisional)        | `twin`         | `openarm_cell`                             | 1    | `degrees`    |
@@ -593,6 +593,7 @@ The plugin ships with built-in scenes that provide different environments for th
 | `yahtzee`                     | Six dice and a cup                       | 6 dice       | cup         | 1, 2 |
 | `conveyor_sort`               | Sort items off a moving belt into bins   | 24-item pool | 4 bins      | 1, 2 |
 | `bucket_sort` (arms)          | Put the named object in the named bucket | 3 objects    | 3 buckets   | 1, 2 |
+| `beer_pong`                   | Pick up the ball and throw it in the cup | 1 ball       | 1 cup       | 1    |
 | `floor_flat`                  | A flat floor for a floating-base robot   | none         | none        | 1    |
 
 Start with a specific scene:
@@ -666,6 +667,16 @@ See the [dimensioned schematic and IRL setup checklist](docs/bucket-sort-camera-
 The meshes come from the source CAD with `scripts/build_bucket_sort_meshes.py`, which decimates them, converts them to metres, splits each object by material so MuJoCo can colour it, and writes them in MuJoCo's binary MSH format (about half the size of the same meshes as OBJ, and binary in diffs; the repository sends `*.stl` to Git LFS, `*.msh` is committed as is). The CPU export holds one leg, which the script copies into the body's other five leg sockets, and the script cuts the resistor's bands out of its body mesh. It needs trimesh, pymeshlab and shapely, which the plugin does not depend on; its docstring has the command.
 
 The buckets collide as box primitives in `scene.xml` (keep them in sync with `bucket_sort.BUCKET_INTERIOR`): a 6 mm bottom that stands on the table, walls on it and the sloped lip. Their contacts are stiffer than MuJoCo's default (`solref` 4 ms), so an object dropped from the hand stops in the 6 mm bottom instead of sinking through it. Each object collides as the convex hull of its mesh.
+
+### Beer pong
+
+`beer_pong` is a scripted pick-and-throw task for one reBot B601-RS (`physicalai-mujoco start --profile rebot_b601 --scene beer_pong`). The robot sits at one end of a 1.45 m x 0.61 m blue table; a red cup stands 0.90 m in front of its base and a 40 mm, 2.7 g ping-pong ball is placed at a random reachable spot 0.22-0.36 m out and within +/-0.15 m sideways.
+
+- **Physics**: the ball is a 40 mm, 2.7 g thin-shell sphere; the cup is a free 0.212 kg filled cup (about 200 mL of water) with a hollow compound collision wall and a damped water surface at 0.062 m. The scene runs at a 0.5 ms timestep with a calibrated ball-table restitution of about 0.8 and a cup that can be nudged or knocked by a loose ball.
+- **Scoring**: a point counts after the ball passes down through the cup rim, stays inside the cup and comes to rest; the cup's live pose is used, so a moved cup still counts where it stands. The viewer's **Episode** folder shows the ball position and entry/resting state.
+- **Scripted autopilot**: `beer_pong_demo.BeerPongDemonstrator` picks the ball with a parallel-jaw grasp, lifts and carries it to a fixed wind-up pose, swings through release and opens the gripper; it is available under **Autopilot** in drive or leader mode and through Studio automatic recording. The grasper stops 1 mm inside each side of the ball so the pads hold it without wedging it out, and the swing is calibrated for the B601's MIT position servos at 50 Hz.
+- **Headless benchmark**: `uv run python scripts/run_beer_pong_demo.py --episodes 30 --seed 42` prints per-episode spawns and outcomes; all 30 seeded throws scored in the calibration run.
+- **Assets**: `scripts/generate_beer_pong_assets.py` deterministically writes the hollow cup and water-surface meshes under `urdf/scenes/beer_pong/assets/`.
 
 ### Switching scenes at runtime
 

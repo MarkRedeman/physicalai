@@ -525,10 +525,11 @@ def _episode_markdown(episode: Mapping[str, Any]) -> str:
     if _is_conveyor(episode):
         return _conveyor_markdown(episode)
     bucket_sort = episode.get("kind") == "bucket_sort"
+    beer_pong = episode.get("kind") == "beer_pong"
     if not episode.get("active", True):
         phase = "paused"
     elif episode.get("phase") == "success_hold" and episode.get("countdown_s") is not None:
-        restart = "next episode" if bucket_sort else "respawning"
+        restart = "next episode" if bucket_sort or beer_pong else "respawning"
         phase = f"success, {restart} in {float(episode['countdown_s']):.1f} s"
     else:
         phase = "waiting for success"
@@ -537,6 +538,15 @@ def _episode_markdown(episode: Mapping[str, Any]) -> str:
         instruction = episode.get("instruction") or {}
         slots = ", ".join(str(slot.get("color", "")) for slot in episode.get("slots", []))
         lines[:0] = [f"**Instruction:** {instruction.get('text', '-')}", f"**Buckets, left to right:** {slots}"]
+    if beer_pong:
+        state = episode.get("state") or {}
+        ball = state.get("ball_position") or [0.0, 0.0, 0.0]
+        entered = "yes" if episode.get("entered") else "no"
+        resting = "yes" if episode.get("resting") else "no"
+        lines.extend([
+            f"**Ball:** ({float(ball[0]):.2f}, {float(ball[1]):.2f}, {float(ball[2]):.2f}) m",
+            f"**Entered / resting:** {entered} / {resting}",
+        ])
     return "  \n".join(lines)
 
 
@@ -898,6 +908,8 @@ class SimControlPanel:
                 hint=(
                     "Start a new episode after the named object rests in the named bucket"
                     if episode.get("kind") == "bucket_sort"
+                    else "Start a new episode after the ball rests in the cup"
+                    if episode.get("kind") == "beer_pong"
                     else "Respawn the cube after it rests on the target"
                 ),
             )

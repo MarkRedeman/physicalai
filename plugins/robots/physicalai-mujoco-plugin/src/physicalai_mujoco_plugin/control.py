@@ -502,6 +502,7 @@ class OperatorControls:
 
     def _init_episode_auto_reset(self) -> None:
         """Attach the scene's episode controller: the conveyor's, bucket sort's, else the cube-on-plate auto-reset."""
+        from physicalai_mujoco_plugin.beer_pong import BeerPongEpisode, BeerPongTask  # noqa: PLC0415
         from physicalai_mujoco_plugin.bucket_sort import BucketSortEpisode, BucketSortTask  # noqa: PLC0415
         from physicalai_mujoco_plugin.episode_auto_reset import EpisodeAutoReset  # noqa: PLC0415
 
@@ -514,6 +515,7 @@ class OperatorControls:
             robots=len(self._sim.bindings),  # type: ignore[union-attr]
             robot_roots=self._sim.robot_roots,  # type: ignore[union-attr]
             bucket_task=task if isinstance(task, BucketSortTask) else None,
+            beer_pong_task=task if isinstance(task, BeerPongTask) else None,
             seed=self._seed,
             profile=self._profile.name,
         )
@@ -522,6 +524,11 @@ class OperatorControls:
                 task, self._run_scene_reset, success_dwell_s=self._auto_reset_dwell_s, active=self._auto_reset_active
             )
             self._automation.bind_bucket_episode(helper)  # type: ignore[union-attr]
+        if helper is None and isinstance(task, BeerPongTask):
+            helper = BeerPongEpisode(
+                task, self._run_scene_reset, success_dwell_s=self._auto_reset_dwell_s, active=self._auto_reset_active
+            )
+            self._automation.bind_beer_pong_episode(helper)  # type: ignore[union-attr]
         if helper is None:
             area = self._area
             helper = EpisodeAutoReset.maybe_create(

@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from physicalai_studio_plugin.autopilot import Outcome
 
     from physicalai_mujoco_plugin.autopilot import AutopilotMode, Demonstrator, EpisodeView
+    from physicalai_mujoco_plugin.beer_pong import BeerPongEpisode, BeerPongTask
     from physicalai_mujoco_plugin.bucket_sort import BucketSortEpisode, BucketSortTask
     from physicalai_mujoco_plugin.bucket_sort_demo import BucketSortDemonstrator
 
@@ -46,6 +47,7 @@ DEFAULT_MAX_ATTEMPTS = 2
 here so that this module does not import the demonstrator)."""
 CONVEYOR_TASK = "Sort the items: cracked or purple ones into reject, the others into the bin of their color."
 """The instruction of every conveyor episode."""
+BEER_PONG_TASK = "Pick up the ball and throw it into the cup."
 BUCKET_SORT_OPTIONS = ("max_attempts", "recovery_fraction")
 """The episode options the bucket_sort scene takes; the conveyor takes none."""
 STUCK_SETTLE_S = 0.3
@@ -62,7 +64,7 @@ SUCCESS_HOLD_S = 1.0
 in its bucket, and the episode ends with the arm settling instead of on the tick the object landed."""
 SUCCESS_HOLD_TIMEOUT_S = 4.0
 """Simulated seconds after the demonstrator's success the object may take to hold; then it is a failure."""
-EPISODE_LIMIT_S = {"conveyor": 300.0, "bucket_sort": 120.0}
+EPISODE_LIMIT_S = {"conveyor": 300.0, "bucket_sort": 120.0, "beer_pong": 60.0}
 """Simulated seconds an episode may run; then it ends as ``stalled``."""
 
 StuckStartState = Literal["planning", "moving", "ready", "disturbed", "unavailable"]
@@ -148,6 +150,8 @@ class ConveyorAutomation:
         self._bucket_task: BucketSortTask | None = None
         self._bucket_episode: BucketSortEpisode | None = None
         """The bucket_sort scene's episode helper, whose own resets wait while an episode is applied."""
+        self._beer_pong_task: BeerPongTask | None = None
+        self._beer_pong_episode: BeerPongEpisode | None = None
         self._bucket_demo: BucketSortDemonstrator | None = None
         """The bucket_sort scene's demonstrator, which episode options and stuck starts reach."""
         self._max_attempts = DEFAULT_MAX_ATTEMPTS
@@ -205,6 +209,7 @@ class ConveyorAutomation:
         robots: int = 1,
         robot_roots: tuple[int, ...] | None = None,
         bucket_task: BucketSortTask | None = None,
+        beer_pong_task: BeerPongTask | None = None,
         seed: int | None = None,
         profile: str = "franka_fr3",
     ) -> ConveyorSort | None:
@@ -218,6 +223,7 @@ class ConveyorAutomation:
             robot_roots: Root body of every arm, for the held-item test; ``None`` takes a single
                 unprefixed SO-101.
             bucket_task: The bucket_sort scene's task, which gets that scene's demonstrator.
+            beer_pong_task: The beer_pong scene's task, which gets that scene's demonstrator.
             seed: Seeds the bucket_sort demonstrator; ``None`` draws a fresh seed.
             profile: The robot's profile name, which picks the bucket_sort demonstrator's arms.
 
@@ -244,6 +250,7 @@ class ConveyorAutomation:
             conveyor,
             robots=robots,
             bucket_task=bucket_task,
+            beer_pong_task=beer_pong_task,
             seed=seed,
             profile=profile,
             max_attempts=self._max_attempts,
@@ -255,7 +262,13 @@ class ConveyorAutomation:
         self._bucket_demo = demonstrator if isinstance(demonstrator, BucketSortDemonstrator) else None
         self.autopilot.bind(demonstrator, unavailable=unavailable)
         self._bucket_task = bucket_task if model is not None and conveyor is None else None
+        self._beer_pong_task = beer_pong_task if model is not None and conveyor is None else None
+        self._beer_pong_episode = None
         return conveyor
+
+    def bind_beer_pong_episode(self, episode: BeerPongEpisode | None) -> None:
+        """Attach the beer_pong scene's episode helper, after :meth:`attach_scene`."""
+        self._beer_pong_episode = episode
 
     def bind_bucket_episode(self, episode: BucketSortEpisode | None) -> None:
         """Attach the bucket_sort scene's episode helper, after :meth:`attach_scene`.
@@ -374,6 +387,8 @@ class ConveyorAutomation:
             self._advance_stuck_start(model, data)
         if self._bucket_episode is not None:
             self._bucket_episode.suspend_resets(applied is not None)
+        if self._beer_pong_episode is not None:
+            self._beer_pong_episode.suspend_resets(applied is not None)
         targets = self.autopilot.step(data, dt) if step else None
         if targets is None:
             targets = self._reset_pose if self._reset_pose is not None else self._kept_target
@@ -437,13 +452,15 @@ class ConveyorAutomation:
         self._reset_pose = np.array(arm_targets, dtype=np.float64)
         if self._bucket_episode is not None:
             self._bucket_episode.suspend_resets(True)  # noqa: FBT003
+        if self._beer_pong_episode is not None:
+            self._beer_pong_episode.suspend_resets(True)  # noqa: FBT003
         if conveyor is not None:
             conveyor.set_feed_hold(True)
             conveyor.reset_items(model, data)
             self.autopilot.reset()
         else:
             self._set_max_attempts(view.options.max_attempts or DEFAULT_MAX_ATTEMPTS)
-            task = self._bucket_task
+            task = self._bucket_task if self._bucket_task is not None else self._beer_pong_task
             applied.generation = (id(task), task.reset_count) if task is not None else None
             self._episode_reset = True  # the robot resets the scene at the end of this tick
         return applied
@@ -467,6 +484,8 @@ class ConveyorAutomation:
                 conveyor.set_active(applied.belt_active)
         if self._bucket_episode is not None:
             self._bucket_episode.suspend_resets(False)  # noqa: FBT003
+        if self._beer_pong_episode is not None:
+            self._beer_pong_episode.suspend_resets(False)  # noqa: FBT003
         self._set_max_attempts(DEFAULT_MAX_ATTEMPTS)
 
     def _prepare(  # noqa: PLR0911 - one return per preparation step
@@ -480,6 +499,17 @@ class ConveyorAutomation:
             return
         if self._conveyor is not None:
             self._ready(applied, CONVEYOR_TASK)
+            return
+        beer_task = self._beer_pong_task
+        if beer_task is not None:
+            generation = (id(beer_task), beer_task.reset_count)
+            if applied.stage == "resetting":
+                if generation == applied.generation:
+                    if now - applied.since > PREPARE_TIMEOUT_S:
+                        self.book.latch(episode_id, "aborted", reason="The scene did not reset for a new episode.")
+                    return
+                applied.generation = generation
+                self._ready(applied, BEER_PONG_TASK)
             return
         task = self._bucket_task
         if task is None:
@@ -552,7 +582,12 @@ class ConveyorAutomation:
         """
         now = float(data.time)  # type: ignore[attr-defined]
         conveyor = self._conveyor
-        kind = "conveyor" if conveyor is not None else "bucket_sort"
+        if conveyor is not None:
+            kind = "conveyor"
+        elif self._beer_pong_task is not None:
+            kind = "beer_pong"
+        else:
+            kind = "bucket_sort"
         if conveyor is not None:
             status = conveyor.status()
             if int(status["episode_count"]) > episode.base_count:  # pyrefly: ignore [bad-argument-type]
@@ -561,6 +596,10 @@ class ConveyorAutomation:
                 if wrong == 0 and missed == 0:
                     return "success", True, None
                 return "failure", False, f"{wrong} wrong, {missed} missed"
+        elif self._beer_pong_task is not None:
+            ended = self._beer_pong_outcome(model, data, episode, now)
+            if ended is not None:
+                return ended
         else:
             ended = self._bucket_outcome(model, data, episode, now)
             if ended is not None:
@@ -568,6 +607,35 @@ class ConveyorAutomation:
         limit = EPISODE_LIMIT_S[kind]
         if now - episode.started_at > limit:
             return "stalled", None, f"The episode ran out of time ({limit:.0f} s simulated)."
+        return None
+
+    def _beer_pong_outcome(
+        self, model: object, data: object, episode: _Applied, now: float
+    ) -> tuple[Outcome, bool | None, str | None] | None:
+        """Read the beer-pong demonstrator's outcome and require the ball to rest in the cup."""
+        status = self.autopilot.status()
+        outcome = status.get("outcome")
+        failure = status.get("failure")
+        if outcome == "failed":
+            return "failure", False, str(failure or "The autopilot gave the episode up.")
+        if outcome == "stalled":
+            return "stalled", None, str(failure or "The arm did not follow the autopilot.")
+        if outcome == "miss":
+            return "failure", False, "The ball missed the cup."
+        if outcome != "success":
+            return None
+        task = self._beer_pong_task
+        placed = task is not None and task.evaluate(model, data).success
+        if episode.success_at is None:
+            episode.success_at = now
+        if not placed:
+            episode.placed_since = None
+        elif episode.placed_since is None:
+            episode.placed_since = now
+        if episode.placed_since is not None and now - episode.placed_since >= SUCCESS_HOLD_S:
+            return "success", True, None
+        if now - episode.success_at > SUCCESS_HOLD_TIMEOUT_S:
+            return "failure", False, "The ball did not stay in the cup."
         return None
 
     def _bucket_outcome(
@@ -746,6 +814,7 @@ def _scene_demonstrator(
     *,
     robots: int,
     bucket_task: BucketSortTask | None,
+    beer_pong_task: BeerPongTask | None = None,
     seed: int | None,
     profile: str = "franka_fr3",
     max_attempts: int = DEFAULT_MAX_ATTEMPTS,
@@ -763,6 +832,12 @@ def _scene_demonstrator(
     if model is None:
         return None, None
     if conveyor is None:
+        if beer_pong_task is not None:
+            if profile != "rebot_b601" or robots != 1:
+                return None, "The beer_pong autopilot drives one reBot B601-RS arm."
+            from physicalai_mujoco_plugin.beer_pong_demo import BeerPongDemonstrator  # noqa: PLC0415
+
+            return BeerPongDemonstrator(model, beer_pong_task), None
         if bucket_task is None:
             return None, None
         from physicalai_mujoco_plugin.bucket_sort_arms import BUCKET_SORT_ARMS, bucket_sort_arms  # noqa: PLC0415

@@ -15,6 +15,11 @@ from typing import TYPE_CHECKING, Literal
 import numpy as np
 
 from physicalai_mujoco_plugin._urdf import get_urdf_path
+from physicalai_mujoco_plugin.beer_pong import (
+    BALL_JOINT as BEER_PONG_BALL_JOINT,
+    CUP_JOINT as BEER_PONG_CUP_JOINT,
+    BeerPongTask,
+)
 from physicalai_mujoco_plugin.bucket_sort import BUCKET_JOINTS as BUCKET_SORT_BUCKET_JOINTS
 from physicalai_mujoco_plugin.bucket_sort import DEFAULT_LAYOUT, BucketSortTask, TaskLayout
 from physicalai_mujoco_plugin.bucket_sort import OBJECTS as BUCKET_SORT_OBJECTS
@@ -609,6 +614,19 @@ def _bucket_sort_reset(
     )
 
 
+def _beer_pong_reset(home: tuple[tuple[str, float], ...], roots: tuple[int, ...]) -> ResetFn:
+    """Build the beer-pong reset: arm at home, cup upright, ball at a random reachable spot.
+
+    Returns:
+        A reset callback for the scene.
+    """
+
+    def place_home(model: object, data: object) -> None:
+        _set_arm_pose(model, data, home)
+
+    return BeerPongTask(place_home=place_home, robot_roots=roots)
+
+
 def _conveyor_sort_reset(home: tuple[tuple[str, float], ...]) -> ResetFn:
     """Build the conveyor reset: the arms at *home*, every item parked.
 
@@ -765,6 +783,26 @@ _SCENES: dict[str, SceneConfig] = {
         # view instead of a small robot in the middle of the floor.
         viewer_view=ViewerView(position=(-0.25, 1.42, 1.00), look_at=(0.32, 0.0, 0.22), fov_deg=51.6),
     ),
+    "beer_pong": SceneConfig(
+        scene_id="beer_pong",
+        display_name="Beer Pong",
+        description="Pick a randomly placed ping-pong ball up and throw it into the cup",
+        scene_xml_relpath="scenes/beer_pong/scene.xml",
+        free_joints=(BEER_PONG_BALL_JOINT, BEER_PONG_CUP_JOINT),
+        target_bodies=("cup",),
+        spawn_center=(0.30, 0.0),
+        spawn_min_r=0.05,
+        spawn_max_r=0.16,
+        spawn_angle_half_deg=60.0,
+        target_min_sep=0.10,
+        robots=("rebot_b601",),
+        arm_counts=(1,),
+        layout="fixed",
+        profile_home_qpos=(("rebot_b601", bucket_sort_home("rebot_b601")),),
+        floor_depth=0.75,
+        front_view=FrontView(distance=1.8, aim=(0.45, 0.0, 0.12), elevation_deg=38.0),
+        viewer_view=ViewerView(position=(-0.55, 1.15, 0.95), look_at=(0.42, 0.0, 0.18), fov_deg=50.0),
+    ),
     "openarm_cell": SceneConfig(
         scene_id="openarm_cell",
         display_name="OpenArm Cell",
@@ -804,6 +842,7 @@ _RESET_FUNCTIONS: dict[str, Callable[[SceneConfig, RobotProfile, int, tuple[int,
     "bucket_sort": lambda scene, profile, arms, roots: _bucket_sort_reset(
         scene.home_pose(arms, profile), roots, scene.task_layout(profile, arms)
     ),
+    "beer_pong": lambda scene, profile, arms, roots: _beer_pong_reset(scene.home_pose(arms, profile), roots),
 }
 """Reset builders by scene id, for the scene, the profile, its number of arms and the root body of every robot."""
 

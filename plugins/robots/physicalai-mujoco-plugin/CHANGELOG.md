@@ -4,6 +4,7 @@
 
 ### Added
 
+* **mujoco:** A `beer_pong` scene for the reBot B601-RS: a randomized reachable ping-pong ball, a free filled cup and a scripted pick-and-throw demonstrator that scores through the cup and can be recorded with Studio's autopilot episodes.
 * **mujoco:** The autopilot protocol for Physical AI Studio (`/autopilot/v1`, protocol 1 of `physicalai-studio-plugin` 0.6): Studio starts an episode with `POST /autopilot/v1/episodes`, the simulation lays the scene out and reports it `ready` with its instruction, Studio begins it, the demonstrator leads Studio's follower as a virtual leader, and the simulation ends the episode once with its outcome (`success`, `failure`, `stalled` or `aborted`) and gives the scene settings back. One episode at a time, with ids chosen by the simulation; a new `POST` replaces the episode in progress. The conveyor and bucket_sort scenes support it; others say why not. Simulated follower entries carry an `AutopilotSpec` whose leader reads the simulation Studio started.
 * **mujoco:** An episode in progress ends as `aborted` after 1 s without a `GET /leader` read or a request under `/autopilot/v1`, and before any other change to the scene applies: a control request, a viewer control, the native viewer's reset, a scene switch or shutdown. Nothing answers `409` for these.
 * **mujoco:** `GET /leader` samples carry the autopilot episode's `episode_id` and `phase`, which `MuJoCoVirtualLeader` exposes on each observation and as attributes.
