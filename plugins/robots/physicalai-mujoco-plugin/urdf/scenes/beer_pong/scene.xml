@@ -459,12 +459,13 @@
 
     <frame name="robot_mount"/>
 
-    <!-- Side tripod view at chest height (~1.20 m), 1.15 m off the table edge, aimed across the
-         full table at the robot and cup rack. It frames both the 1.45 m and 1.70 m tables and can
-         be reproduced with a camera on a tripod beside the table. -->
-    <body name="overview_camera_rig" pos="0.15 -1.15 1.20" xyaxes="0.944497 -0.328521 0.000000 0.225577 0.648533 0.726994">
+    <!-- Elevated corner view above the near-left table corner: 1.50 m high, just outside the
+         robot-side corner, aimed diagonally across the table toward the arm and cup rack. It
+         frames the full 1.45 m and 1.70 m tables and can be reproduced with a tripod at the
+         table corner. -->
+    <body name="overview_camera_rig" pos="-0.28 -0.42 1.50" xyaxes="0.447214 -0.894427 0.000000 0.743304 0.371652 0.556214">
       <body name="overview_camera_tilt">
-        <camera name="overview" mode="fixed" fovy="50"/>
+        <camera name="overview" mode="fixed" fovy="55"/>
       </body>
     </body>
 

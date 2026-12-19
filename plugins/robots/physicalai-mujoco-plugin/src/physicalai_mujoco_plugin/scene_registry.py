@@ -804,7 +804,7 @@ _SCENES: dict[str, SceneConfig] = {
         profile_home_qpos=(("rebot_b601", bucket_sort_home("rebot_b601")),),
         floor_depth=0.75,
         front_view=FrontView(distance=1.8, aim=(0.45, 0.0, 0.12), elevation_deg=38.0),
-        viewer_view=ViewerView(position=(0.15, -1.15, 1.20), look_at=(0.55, 0.0, 0.05), fov_deg=50.0),
+        viewer_view=ViewerView(position=(-0.28, -0.42, 1.50), look_at=(0.60, 0.02, 0.03), fov_deg=55.0),
     ),
     "beer_pong_large": SceneConfig(
         scene_id="beer_pong_large",
@@ -824,7 +824,7 @@ _SCENES: dict[str, SceneConfig] = {
         profile_home_qpos=(("rebot_b601", bucket_sort_home("rebot_b601")),),
         floor_depth=0.75,
         front_view=FrontView(distance=2.15, aim=(0.55, 0.0, 0.12), elevation_deg=38.0),
-        viewer_view=ViewerView(position=(0.15, -1.15, 1.20), look_at=(0.55, 0.0, 0.05), fov_deg=50.0),
+        viewer_view=ViewerView(position=(-0.28, -0.42, 1.50), look_at=(0.60, 0.02, 0.03), fov_deg=55.0),
     ),
     "openarm_cell": SceneConfig(
         scene_id="openarm_cell",
