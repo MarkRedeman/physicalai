@@ -147,6 +147,15 @@ LARGE_RACK = RackLayout(
 RACK_LAYOUTS = {layout.name: layout for layout in (PRACTICE_RACK, LARGE_RACK)}
 """Table and rack presets by name (``practice`` or ``large``)."""
 
+VARIABLE_RACK_LAYOUT = "variable"
+"""Rack layout name for the scene that randomizes the table length on every full reset."""
+VARIABLE_TABLE_LENGTH_RANGE = (1.45, 1.70)
+"""Random table lengths in metres for the variable scene: the calibrated practice-to-large range."""
+VARIABLE_RACK_SWITCH_LENGTH = 1.575
+"""Variable tables up to this length use the practice rack; longer tables use the large rack."""
+VARIABLE_RACKS = (PRACTICE_RACK, LARGE_RACK)
+"""Calibrated racks the variable scene chooses between by table length."""
+
 CUP_JITTER_XY = 0.004
 """Each cup's rest position is perturbed by at most this many metres in x and y at every rack reset."""
 
@@ -432,15 +441,21 @@ class BeerPongTask:
         rack_layout: str = "practice",
         table_variant: str | None = None,
     ) -> None:
-        if rack_layout not in RACK_LAYOUTS:
-            msg = f"Unknown beer_pong rack layout {rack_layout!r}; choose one of {tuple(RACK_LAYOUTS)}"
+        if rack_layout != VARIABLE_RACK_LAYOUT and rack_layout not in RACK_LAYOUTS:
+            choices = (*RACK_LAYOUTS, VARIABLE_RACK_LAYOUT)
+            msg = f"Unknown beer_pong rack layout {rack_layout!r}; choose one of {choices}"
             raise ValueError(msg)
         if table_variant is not None and table_variant not in TABLE_VARIANTS:
             msg = f"Unknown beer_pong table variant {table_variant!r}; choose one of {TABLE_VARIANTS}"
             raise ValueError(msg)
         self._place_home = place_home
         self._robot_roots = tuple(robot_roots)
-        self._rack = RACK_LAYOUTS[rack_layout]
+        self._variable_rack = rack_layout == VARIABLE_RACK_LAYOUT
+        self._rack = PRACTICE_RACK if self._variable_rack else RACK_LAYOUTS[rack_layout]
+        self._table_rng = np.random.default_rng()
+        self._table_end_x = self._rack.table_end_x
+        self.table_length = self._table_end_x - TABLE_START_X
+        """Current table length in metres (fixed for the preset layouts, random for the variable scene)."""
         self._table_variant = table_variant
         self._style_rng = np.random.default_rng()
         self.table_variant: str | None = None
@@ -476,6 +491,11 @@ class BeerPongTask:
     def rack_layout(self) -> RackLayout:
         """The table size and rack preset this task uses."""
         return self._rack
+
+    @property
+    def table_end_x(self) -> float:
+        """Far edge of the table along x, in metres."""
+        return self._table_end_x
 
     @property
     def release_options(self) -> tuple[tuple[float, float, float, float], ...]:
@@ -530,7 +550,17 @@ class BeerPongTask:
 
         self._rng = rng
         self.home_arm(model, data)
-        apply_table_geometry(model, self._rack.table_end_x)
+        previous_end = self._table_end_x
+        if self._variable_rack:
+            self.table_length = float(self._table_rng.uniform(*VARIABLE_TABLE_LENGTH_RANGE))
+            self._rack = LARGE_RACK if self.table_length > VARIABLE_RACK_SWITCH_LENGTH else PRACTICE_RACK
+            self._table_end_x = self.table_length + TABLE_START_X
+            logger.info("Beer pong: table length {:.2f} m", self.table_length)
+        else:
+            self._table_end_x = self._rack.table_end_x
+            self.table_length = self._table_end_x - TABLE_START_X
+        length_changed = self._table_end_x != previous_end
+        apply_table_geometry(model, self._table_end_x)
         if self._table_variant is not None:
             variant = self._table_variant
         else:
@@ -538,11 +568,13 @@ class BeerPongTask:
             # style already on the table, so every fresh rack visibly changes surface.
             choices = tuple(style for style in TABLE_VARIANTS if style != self.table_variant)
             variant = choices[int(self._style_rng.integers(0, len(choices)))]
-        if variant != self.table_variant:
+        style_changed = variant != self.table_variant
+        if style_changed:
             apply_table_style(model, variant)
             self.table_variant = variant
-            self.visual_revision += 1
             logger.info("Beer pong: table style {}", variant)
+        if length_changed or style_changed:
+            self.visual_revision += 1
         self.cup_positions = sample_cup_positions(rng, self._rack.cup_layout)
         for name, (x, y) in zip(CUP_BODIES, self.cup_positions, strict=True):
             _set_free_pose(model, data, f"{name}:joint", (x, y, 0.0))
@@ -728,6 +760,8 @@ class BeerPongTask:
             "cup_count": CUP_COUNT,
             "cup_positions": [list(position) for position in self.cup_positions],
             "table_layout": self._rack.name,
+            "table_length": self.table_length,
+            "table_end_x": self._table_end_x,
             "table_variant": self.table_variant,
             "score": self.score,
             "throws": self.throws,
@@ -857,6 +891,10 @@ __all__ = [
     "TABLE_START_X",
     "TABLE_STYLE_MATERIALS",
     "TABLE_VARIANTS",
+    "VARIABLE_RACK_LAYOUT",
+    "VARIABLE_RACKS",
+    "VARIABLE_RACK_SWITCH_LENGTH",
+    "VARIABLE_TABLE_LENGTH_RANGE",
     "BeerPongEpisode",
     "BeerPongState",
     "BeerPongTask",

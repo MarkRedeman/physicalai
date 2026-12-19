@@ -28,6 +28,9 @@ from physicalai_mujoco_plugin.beer_pong import (
     SCORE_DWELL_S,
     TABLE_STYLE_MATERIALS,
     TABLE_VARIANTS,
+    VARIABLE_RACKS,
+    VARIABLE_RACK_SWITCH_LENGTH,
+    VARIABLE_TABLE_LENGTH_RANGE,
     BeerPongEpisode,
     BeerPongTask,
     cup_local,
@@ -91,7 +94,7 @@ def _cup_drop(task: BeerPongTask, sim, cup_name: str = CUP_BODIES[0], velocity=(
 
 class TestScene:
     def test_registered_for_one_rebot(self) -> None:
-        for scene_id in ("beer_pong", "beer_pong_large"):
+        for scene_id in ("beer_pong", "beer_pong_large", "beer_pong_variable"):
             scene = get_scene(scene_id)
             assert scene.robots == ("rebot_b601",)
             assert scene.arm_counts == (1,)
@@ -202,6 +205,43 @@ class TestScene:
             assert abs(position[0] - nominal[0]) <= CUP_JITTER_XY + 1e-9
             assert abs(position[1] - nominal[1]) <= CUP_JITTER_XY + 1e-9
         assert task.table_variant == "wood"
+
+    def test_variable_scene_randomizes_table_length_and_uses_a_calibrated_rack(self) -> None:
+        scene = get_scene("beer_pong_variable")
+        variable_sim = load_sim(
+            scene.scene_xml_path,
+            scene,
+            REBOT,
+            unit="degrees",
+            torque_mode="pd",
+            rng=np.random.default_rng(0),
+            reseed=lambda: None,
+            arms=1,
+        )
+        task = variable_sim.on_reset
+        task.set_table_variant("wood")
+        model = variable_sim.model
+        top = model.geom("table_top").id
+        lengths: list[float] = []
+        racks: set[str] = set()
+        for seed in range(24):
+            task(model, variable_sim.data, np.random.default_rng(seed))
+            low, high = VARIABLE_TABLE_LENGTH_RANGE
+            assert low <= task.table_length <= high
+            assert task.table_end_x == pytest.approx(task.table_length - 0.20)
+            assert model.geom_pos[top][0] == pytest.approx(0.5 * (-0.20 + task.table_end_x))
+            assert model.geom_size[top][0] == pytest.approx(0.5 * (task.table_end_x + 0.20))
+            expected_rack = VARIABLE_RACKS[0] if task.table_length <= VARIABLE_RACK_SWITCH_LENGTH else VARIABLE_RACKS[1]
+            assert task.rack_layout is expected_rack
+            assert task.release_options == expected_rack.release_options
+            assert len(task.cup_positions) == CUP_COUNT
+            for (x, y), (bx, by) in zip(task.cup_positions, expected_rack.cup_layout, strict=True):
+                assert abs(x - bx) <= CUP_JITTER_XY + 1e-9
+                assert abs(y - by) <= CUP_JITTER_XY + 1e-9
+            lengths.append(task.table_length)
+            racks.add(task.rack_layout.name)
+        assert len(set(lengths)) > 1
+        assert racks == {rack.name for rack in VARIABLE_RACKS}
 
 class TestTask:
     def test_reset_places_a_jittered_non_overlapping_ten_cup_pyramid(self, sim) -> None:

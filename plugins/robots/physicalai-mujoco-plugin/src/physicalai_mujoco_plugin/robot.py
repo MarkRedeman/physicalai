@@ -442,7 +442,7 @@ class MuJoCoRobot(OperatorControls):
         sim.bases.release_holds()
         if (
             sim.scene is not None
-            and sim.scene.scene_id in {"beer_pong", "beer_pong_large"}
+            and sim.scene.scene_id in {"beer_pong", "beer_pong_large", "beer_pong_variable"}
             and self._automation is not None
             and self._automation.autopilot.mode == "leader"
         ):

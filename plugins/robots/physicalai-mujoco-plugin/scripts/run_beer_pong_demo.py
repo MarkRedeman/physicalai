@@ -134,7 +134,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--episodes", type=int, default=5)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--scene", choices=("beer_pong", "beer_pong_large"), default="beer_pong")
+    parser.add_argument(
+        "--scene", choices=("beer_pong", "beer_pong_large", "beer_pong_variable"), default="beer_pong"
+    )
     parser.add_argument("--video", type=Path)
     parser.add_argument("--fps", type=int, default=30)
     args = parser.parse_args()

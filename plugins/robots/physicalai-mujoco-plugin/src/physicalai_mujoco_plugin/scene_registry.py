@@ -19,6 +19,7 @@ from physicalai_mujoco_plugin.beer_pong import (
     BALL_JOINT as BEER_PONG_BALL_JOINT,
     CUP_BODIES as BEER_PONG_CUP_BODIES,
     CUP_JOINTS as BEER_PONG_CUP_JOINTS,
+    VARIABLE_RACK_LAYOUT as BEER_PONG_VARIABLE_RACK,
     BeerPongTask,
 )
 from physicalai_mujoco_plugin.bucket_sort import BUCKET_JOINTS as BUCKET_SORT_BUCKET_JOINTS
@@ -826,6 +827,26 @@ _SCENES: dict[str, SceneConfig] = {
         front_view=FrontView(distance=2.15, aim=(0.55, 0.0, 0.12), elevation_deg=38.0),
         viewer_view=ViewerView(position=(-0.28, -0.42, 1.35), look_at=(0.55, 0.03, -0.30), fov_deg=54.0),
     ),
+    "beer_pong_variable": SceneConfig(
+        scene_id="beer_pong_variable",
+        display_name="Beer Pong (Variable Table)",
+        description="Play beer pong on a random 1.45-1.70 m table after each cleared rack",
+        scene_xml_relpath="scenes/beer_pong/scene.xml",
+        free_joints=(BEER_PONG_BALL_JOINT, *BEER_PONG_CUP_JOINTS),
+        target_bodies=BEER_PONG_CUP_BODIES,
+        spawn_center=(0.30, 0.0),
+        spawn_min_r=0.05,
+        spawn_max_r=0.16,
+        spawn_angle_half_deg=60.0,
+        target_min_sep=0.10,
+        robots=("rebot_b601",),
+        arm_counts=(1,),
+        layout="fixed",
+        profile_home_qpos=(("rebot_b601", bucket_sort_home("rebot_b601")),),
+        floor_depth=0.75,
+        front_view=FrontView(distance=1.98, aim=(0.50, 0.0, 0.12), elevation_deg=38.0),
+        viewer_view=ViewerView(position=(-0.28, -0.42, 1.35), look_at=(0.55, 0.03, -0.30), fov_deg=54.0),
+    ),
     "openarm_cell": SceneConfig(
         scene_id="openarm_cell",
         display_name="OpenArm Cell",
@@ -868,6 +889,9 @@ _RESET_FUNCTIONS: dict[str, Callable[[SceneConfig, RobotProfile, int, tuple[int,
     "beer_pong": lambda scene, profile, arms, roots: _beer_pong_reset(scene.home_pose(arms, profile), roots),
     "beer_pong_large": lambda scene, profile, arms, roots: _beer_pong_reset(
         scene.home_pose(arms, profile), roots, "large"
+    ),
+    "beer_pong_variable": lambda scene, profile, arms, roots: _beer_pong_reset(
+        scene.home_pose(arms, profile), roots, BEER_PONG_VARIABLE_RACK
     ),
 }
 """Reset builders by scene id, for the scene, the profile, its number of arms and the root body of every robot."""
