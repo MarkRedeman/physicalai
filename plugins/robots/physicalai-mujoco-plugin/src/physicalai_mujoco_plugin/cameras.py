@@ -43,6 +43,8 @@ SOFT_SHADOW_BLUR_FRACTION = 2.0 / 480.0
 """Gaussian shadow-mask blur sigma as a fraction of the frame height (2 px at 640x480)."""
 SOFT_SHADOW_DOWNSAMPLE_MIN_SIZE = 64
 """Smallest frame side that still blurs the shadow mask at half resolution."""
+PLAIN_LIGHT_DISTANCE = 1000.0
+"""How far the shadowless reference pass moves a directional shadow light along its own axis."""
 
 
 @functools.cache
@@ -115,11 +117,23 @@ def _render_camera_frame(renderer: object) -> np.ndarray:
         return renderer.render()[:, :, :3]  # type: ignore[attr-defined]
     scene.flags[shadow_flag] = 1
     shadowed = renderer.render()[:, :, :3]  # type: ignore[attr-defined]
-    scene.flags[shadow_flag] = 0
+    # Keep the shadow pass enabled for the reference frame: with shadows off, MuJoCo's classic
+    # renderer drops a shadow-casting directional light from textured surfaces. Moving that light
+    # far along its own axis leaves its directional lighting unchanged but puts the scene outside
+    # its shadow map, giving the same lighting without shadows.
+    directional = int(mujoco.mjtLightType.mjLIGHT_DIRECTIONAL)
+    moved: list[tuple[object, np.ndarray]] = []
+    for light in scene.lights[: scene.nlight]:
+        if light.castshadow and not light.headlight and int(light.type) == directional:
+            moved.append((light, np.array(light.pos, dtype=np.float64, copy=True)))
+            light.pos[:] = light.pos + light.dir * PLAIN_LIGHT_DISTANCE
+    if not moved:
+        return shadowed
     try:
         plain = renderer.render()[:, :, :3]  # type: ignore[attr-defined]
     finally:
-        scene.flags[shadow_flag] = 1
+        for light, position in moved:
+            light.pos[:] = position  # type: ignore[attr-defined]
     return soften_shadow_frame(shadowed, plain)
 
 

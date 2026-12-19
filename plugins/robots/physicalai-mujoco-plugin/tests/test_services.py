@@ -10,7 +10,7 @@ import mujoco
 import numpy as np
 import pytest
 
-from physicalai_mujoco_plugin.cameras import CameraConfig, CameraService, soften_shadow_frame
+from physicalai_mujoco_plugin.cameras import CameraConfig, CameraService, _render_camera_frame, soften_shadow_frame
 from physicalai_mujoco_plugin.http_server import ResetCommand
 from physicalai_mujoco_plugin.scene_watch import SceneXmlWatcher
 from physicalai_mujoco_plugin.viewer import ViewerService
@@ -347,6 +347,50 @@ class TestCameraFrames:
     def test_mirror_flips_left_to_right_only(self, model_data) -> None:
         rendered = np.arange(4 * 6 * 3, dtype=np.uint8).reshape(4, 6, 3)
         np.testing.assert_array_equal(self._stream_one_frame(model_data, rendered, mirror=True), rendered[:, ::-1])
+
+    def test_shadow_reference_moves_directional_light_without_disabling_shadows(self) -> None:
+        model = mujoco.MjModel.from_xml_string(
+            """<mujoco><visual><quality shadowsize="32"/></visual><worldbody>
+                <light name="key" pos="-1 0 3" dir="0.2 -0.2 -0.96" directional="true"
+                       diffuse="0.8 0.8 0.8" castshadow="true"/>
+                <geom type="plane" size="0 0 0.1"/>
+            </worldbody></mujoco>"""
+        )
+        data = mujoco.MjData(model)
+        mujoco.mj_forward(model, data)
+        scene = mujoco.MjvScene(model, maxgeom=4)
+        camera = mujoco.MjvCamera()
+        mujoco.mjv_defaultFreeCamera(model, camera)
+        mujoco.mjv_updateScene(
+            model, data, mujoco.MjvOption(), None, camera, mujoco.mjtCatBit.mjCAT_ALL.value, scene
+        )
+        shadow_flag = int(mujoco.mjtRndFlag.mjRND_SHADOW)
+
+        class FakeRenderer:
+            def __init__(self) -> None:
+                self.model = model
+                self.scene = scene
+                self.calls: list[tuple[int, np.ndarray, bool]] = []
+
+            def render(self) -> np.ndarray:
+                light = scene.lights[1]
+                self.calls.append((int(scene.flags[shadow_flag]), np.array(light.pos), bool(light.castshadow)))
+                frame = np.full((32, 32, 3), 200, dtype=np.uint8)
+                if np.linalg.norm(light.pos) < 100:  # noqa: PLR2004 - near the scene: real shadow
+                    frame[8:16, 8:16] = 100
+                return frame
+
+        renderer = FakeRenderer()
+        frame = _render_camera_frame(renderer)
+
+        assert len(renderer.calls) == 2  # noqa: PLR2004
+        assert [call[0] for call in renderer.calls] == [1, 1]  # shadows stay on for textured surfaces
+        assert all(call[2] for call in renderer.calls)
+        assert np.linalg.norm(renderer.calls[0][1] - renderer.calls[1][1]) > 100  # noqa: PLR2004
+        assert scene.flags[shadow_flag] == 1
+        np.testing.assert_allclose(scene.lights[1].pos, (-1, 0, 3))
+        assert 120 < frame[12, 12, 0] < 200  # noqa: PLR2004 - softened shadow, not hard or gone
+        assert frame[0, 0, 0] == 200  # noqa: PLR2004
 
     def test_soften_shadow_frame_lightens_and_blurs_a_hard_shadow(self) -> None:
         plain = np.full((96, 128, 3), 200, dtype=np.uint8)
