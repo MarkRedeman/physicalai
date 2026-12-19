@@ -22,6 +22,7 @@ from physicalai_mujoco_plugin.beer_pong import (
     CUP_JITTER_XY,
     CUP_JOINTS,
     CUP_LAYOUT,
+    CUP_REMOVED_POSITIONS,
     LARGE_CUP_LAYOUT,
     LARGE_RACK,
     SCORE_DWELL_S,
@@ -274,6 +275,26 @@ class TestTask:
         state = task.evaluate(sim.model, sim.data)
         assert not state.success and state.score == 1
 
+    def test_deferred_scoring_keeps_the_cup_on_camera_until_the_next_episode(self, sim) -> None:
+        task = _reset(sim, 0)
+        task.set_defer_removal(True)
+        cup_name = task.active_cups[0]
+        cup_body = sim.model.body(cup_name).id
+        before = sim.data.xpos[cup_body].copy()
+        _cup_drop(task, sim, cup_name)
+        sim.data.time += SCORE_DWELL_S + 0.01
+        state = task.evaluate(sim.model, sim.data)
+        assert state.success and task.score == 1
+        assert task.has_pending_removal
+        assert cup_name not in task.active_cups
+        np.testing.assert_allclose(sim.data.xpos[cup_body], before, atol=1e-6)
+        throws_before = task.throws
+        assert task.finalize_scored_cup(sim.model, sim.data)
+        assert not task.has_pending_removal
+        removed = CUP_REMOVED_POSITIONS[CUP_BODIES.index(cup_name)]
+        np.testing.assert_allclose(sim.data.xpos[cup_body], removed, atol=1e-5)
+        assert task.throws == throws_before + 1
+
     def test_moving_ball_is_not_scored_or_removed(self, sim) -> None:
         task = _reset(sim, 0)
         cup_name = task.active_cups[0]
@@ -423,8 +444,15 @@ class TestDemonstrator:
             assert current.outcome == "success", current.reason
             assert task.score == 1
             assert len(task.active_cups) == CUP_COUNT - 1
+            # The scored cup stays on the table with the ball in it while the episode finishes.
+            assert task.has_pending_removal
+            scored = task.last_scored_cup
+            assert scored is not None
+            scored_body = robot._sim.model.body(scored).id
+            assert robot._sim.data.xpos[scored_body][2] > -0.1  # noqa: PLR2004 - still at the rack
             reset_count = task.reset_count
             positions = task.cup_positions
+            throws_before = task.throws
 
             # Starting the next episode keeps the remaining rack and just records the next throw.
             next_episode = book.create(EpisodeRequest())
@@ -438,6 +466,10 @@ class TestDemonstrator:
             assert task.reset_count == reset_count
             assert task.score == 1
             assert task.cup_positions == positions
+            assert not task.has_pending_removal
+            removed = CUP_REMOVED_POSITIONS[CUP_BODIES.index(scored)]
+            np.testing.assert_allclose(robot._sim.data.xpos[scored_body], removed, atol=1e-5)
+            assert task.throws == throws_before + 1
             book.abort(next_episode.id)
         finally:
             robot.disconnect()

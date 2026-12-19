@@ -152,6 +152,28 @@ class ViewerService:
             self.scene = None
             logger.warning("Failed to recreate viser scene: {}", exc)
 
+    def refresh_fixed_geometry(self, model: object, data: object) -> None:
+        """Replace the viewer's fixed-body meshes in place after a material or color change.
+
+        A full :meth:`build_gui` takes over half a second and stalls the simulation tick, which
+        makes a recording's follower stream look stale. Re-adding only the fixed-body handles is
+        much faster; it keeps the GUI and moving-body handles, and updates table visuals between
+        throws without a visible pause.
+        """
+        self._model = model
+        self._set_native_model_data(model, data)
+        scene = self.scene
+        server = self.server
+        if scene is None or server is None:
+            return
+        handles = getattr(scene, "_fixed_geom_handles", None)
+        if not isinstance(handles, dict):
+            return
+        try:
+            _replace_fixed_geometry(scene, server, model, data)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Failed to refresh viser fixed geometry: {}", exc)
+
     def native_running(self) -> bool:
         """Return whether the native viewer window is still open.
 
@@ -398,6 +420,52 @@ class ViewerService:
             for (body_id, *_rest), handle in (getattr(scene, attribute, None) or {}).items():
                 handle.position = np.asarray(data.xpos[body_id], dtype=np.float64)
                 handle.wxyz = np.asarray(data.xquat[body_id], dtype=np.float64)
+
+
+def _replace_fixed_geometry(scene: object, server: object, model: object, data: object) -> None:
+    """Rebuild the viewer's fixed-body handles from *model*, keeping the rest of *scene*."""
+    import mujoco  # noqa: PLC0415
+    from mjviser.conversions import (  # noqa: PLC0415
+        get_body_name,
+        group_geoms_by_visual_compat,
+        is_fixed_body,
+        merge_geoms,
+    )
+
+    handles = scene._fixed_geom_handles  # noqa: SLF001
+    for handle in list(handles.values()):
+        handle.remove()
+    handles.clear()
+    groups_visible = getattr(scene, "geom_groups_visible", ())
+    body_group_geoms: dict[tuple[int, int], list[int]] = {}
+    for geom_id in range(int(model.ngeom)):  # type: ignore[attr-defined]
+        body_id = int(model.geom_bodyid[geom_id])  # type: ignore[attr-defined]
+        if not is_fixed_body(model, body_id):
+            continue
+        if int(model.geom_type[geom_id]) == int(mujoco.mjtGeom.mjGEOM_PLANE):  # type: ignore[attr-defined]
+            continue
+        if model.geom_rgba[geom_id, 3] == 0:  # type: ignore[attr-defined]
+            continue
+        group_id = int(model.geom_group[geom_id])  # type: ignore[attr-defined]
+        body_group_geoms.setdefault((body_id, group_id), []).append(geom_id)
+    for (body_id, group_id), geom_ids in body_group_geoms.items():
+        body_name = get_body_name(model, body_id)
+        visible = group_id < 6 and (len(groups_visible) == 0 or bool(groups_visible[group_id]))  # noqa: PLR2004
+        subgroups = group_geoms_by_visual_compat(model, geom_ids)
+        for sub_idx, sub_geom_ids in enumerate(subgroups):
+            suffix = f"/sub{sub_idx}" if len(subgroups) > 1 else ""
+            name = f"/fixed_bodies/{body_name}/group{group_id}{suffix}"
+            mesh = merge_geoms(model, sub_geom_ids)
+            handle = server.scene.add_mesh_trimesh(  # type: ignore[attr-defined]
+                name,
+                mesh,
+                cast_shadow=True,
+                receive_shadow=0.2,
+                position=np.asarray(data.xpos[body_id], dtype=np.float64),  # type: ignore[attr-defined]
+                wxyz=np.asarray(data.xquat[body_id], dtype=np.float64),  # type: ignore[attr-defined]
+                visible=visible,
+            )
+            handles[(body_id, group_id, sub_idx)] = handle
 
 
 def _cast_fixed_shadows(scene: object) -> None:

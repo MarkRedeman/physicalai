@@ -807,7 +807,7 @@ class MuJoCoRobot(OperatorControls):
         if visual_revision != self._visual_revision:
             self._visual_revision = visual_revision
             if self._viewer is not None:
-                self._viewer.rebuild(model, data)
+                self._viewer.refresh_fixed_geometry(model, data)
         if self._viewer is not None:
             if not self._viewer.sync(data):
                 self._viewer, self._enable_viewer = None, False

@@ -454,6 +454,8 @@ class BeerPongTask:
         self._previous_local: dict[str, np.ndarray] = {}
         self._pending_cup: str | None = None
         self._pending_since: float | None = None
+        self._defer_removal = False
+        self._pending_removed_cup: str | None = None
         self.reset_count = 0
         """How many full rack resets have run."""
         self.score = 0
@@ -492,6 +494,31 @@ class BeerPongTask:
         """Whether all ten cups have been removed."""
         return not self._active
 
+    @property
+    def has_pending_removal(self) -> bool:
+        """Whether a scored cup is still on the table, waiting for its episode to finish."""
+        return self._pending_removed_cup is not None
+
+    def set_defer_removal(self, defer: bool) -> None:  # noqa: FBT001
+        """Keep a scored cup visible after the dwell until :meth:`finalize_scored_cup` moves it away."""
+        self._defer_removal = defer
+
+    def finalize_scored_cup(self, model: object, data: object) -> bool:
+        """Move a deferred scored cup off the table and place the next ball, between episodes.
+
+        Returns:
+            Whether a deferred cup was waiting.
+        """
+        import mujoco  # noqa: PLC0415
+
+        name, self._pending_removed_cup = self._pending_removed_cup, None
+        if name is None:
+            return False
+        self._park_cup(model, data, name)
+        self._spawn_or_park_ball(model, data)
+        mujoco.mj_forward(model, data)
+        return True
+
     def home_arm(self, model: object, data: object) -> None:
         """Put the arm at its scene home pose, if a home callback was given."""
         if self._place_home is not None:
@@ -524,6 +551,7 @@ class BeerPongTask:
         self._previous_local = {}
         self._pending_cup = None
         self._pending_since = None
+        self._pending_removed_cup = None
         self.last_scored_cup = None
         self.score = 0
         self.throws = 0
@@ -622,13 +650,16 @@ class BeerPongTask:
         if removed_this_tick is not None:
             self.last_scored_cup = removed_this_tick
             self.score += 1
-            self._park_cup(model, data, removed_this_tick)
-            if self._active:
-                self._place_ball(model, data)
+            self._active.remove(removed_this_tick)
+            self._entered.pop(removed_this_tick, None)
+            self._previous_local.pop(removed_this_tick, None)
+            if self._defer_removal:
+                # Keep the cup and ball on camera for the rest of the Studio episode; the next
+                # episode's preparation, or finalize_scored_cup, moves them between recordings.
+                self._pending_removed_cup = removed_this_tick
             else:
-                _set_free_pose(model, data, BALL_JOINT, BALL_PARKED_POSITION)
-                self._previous_local = {}
-                self._entered = {}
+                self._park_cup(model, data, removed_this_tick)
+                self._spawn_or_park_ball(model, data)
             mujoco.mj_forward(model, data)
             new_ball = np.asarray(data.xpos[ball_body], dtype=np.float64)
             state = BeerPongState(
@@ -679,9 +710,14 @@ class BeerPongTask:
     def _park_cup(self, model: object, data: object, name: str) -> None:
         index = CUP_BODIES.index(name)
         _set_free_pose(model, data, f"{name}:joint", CUP_REMOVED_POSITIONS[index])
-        self._active.remove(name)
-        self._entered.pop(name, None)
-        self._previous_local.pop(name, None)
+
+    def _spawn_or_park_ball(self, model: object, data: object) -> None:
+        if self._active:
+            self._place_ball(model, data)
+        else:
+            _set_free_pose(model, data, BALL_JOINT, BALL_PARKED_POSITION)
+            self._previous_local = {}
+            self._entered = {}
 
     def describe(self) -> dict[str, object]:
         """Return the current score, active cups and state for JSON."""

@@ -67,6 +67,9 @@ SUCCESS_HOLD_TIMEOUT_S = 4.0
 """Simulated seconds after the demonstrator's success the object may take to hold; then it is a failure."""
 EPISODE_LIMIT_S = {"conveyor": 300.0, "bucket_sort": 120.0, "beer_pong": 300.0}
 """Simulated seconds an episode may run; then it ends as ``stalled``."""
+BEER_PONG_REMOVAL_SETTLE_S = 1.0
+"""Wall seconds after a beer-pong episode ends before moving a scored cup away when no next episode starts.
+Long enough for Studio to save the finished episode, so the cup never disappears in its recording."""
 
 StuckStartState = Literal["planning", "moving", "ready", "disturbed", "unavailable"]
 """``planning`` the move (on its own thread; not counted against the timeout); ``moving`` to the stuck pose;
@@ -156,6 +159,7 @@ class ConveyorAutomation:
         self._beer_pong_task: BeerPongTask | None = None
         self._beer_pong_episode: BeerPongEpisode | None = None
         self._beer_pong_demo: BeerPongDemonstrator | None = None
+        self._beer_pong_pending_since: float | None = None
         self._bucket_demo: BucketSortDemonstrator | None = None
         """The bucket_sort scene's demonstrator, which episode options and stuck starts reach."""
         self._max_attempts = DEFAULT_MAX_ATTEMPTS
@@ -271,6 +275,7 @@ class ConveyorAutomation:
         self._bucket_task = bucket_task if model is not None and conveyor is None else None
         self._beer_pong_task = beer_pong_task if model is not None and conveyor is None else None
         self._beer_pong_episode = None
+        self._beer_pong_pending_since = None
         return conveyor
 
     def bind_beer_pong_episode(self, episode: BeerPongEpisode | None) -> None:
@@ -396,6 +401,22 @@ class ConveyorAutomation:
             self._bucket_episode.suspend_resets(applied is not None)
         if self._beer_pong_episode is not None:
             self._beer_pong_episode.suspend_resets(applied is not None)
+        if self._beer_pong_task is not None and self._applied is None:
+            task = self._beer_pong_task
+            if not task.has_pending_removal:
+                self._beer_pong_pending_since = None
+            elif (
+                self._beer_pong_demo is not None
+                and step
+                and self.autopilot.mode == "drive"
+                and self._beer_pong_demo.awaiting_throw
+                and not task.game_complete
+            ) or (
+                self._beer_pong_pending_since is not None
+                and time.monotonic() - self._beer_pong_pending_since >= BEER_PONG_REMOVAL_SETTLE_S
+            ):
+                task.finalize_scored_cup(model, data)
+                self._beer_pong_pending_since = None
         targets = self.autopilot.step(data, dt) if step else None
         if (
             self._beer_pong_demo is not None
@@ -478,11 +499,17 @@ class ConveyorAutomation:
         elif self._beer_pong_task is not None:
             task = self._beer_pong_task
             demo = self._beer_pong_demo
-            applied.score_before = task.score
+            task.set_defer_removal(True)  # keep this episode's scored cup on camera until it ends
+            self._beer_pong_pending_since = None
             if task.game_complete or demo is None or not demo.awaiting_throw:
+                applied.score_before = 0  # the reset below starts a fresh rack
                 applied.generation = (id(task), task.reset_count)
                 self._episode_reset = True  # reset to a fresh rack before this episode
             else:
+                # The previous episode's scored cup leaves the table while Studio is not recording
+                # this new episode, and its fresh ball is ready before the episode starts.
+                task.finalize_scored_cup(model, data)
+                applied.score_before = task.score
                 applied.generation = None  # next throw on the same rack; no scene reset
         else:
             self._set_max_attempts(view.options.max_attempts or DEFAULT_MAX_ATTEMPTS)
@@ -512,6 +539,9 @@ class ConveyorAutomation:
             self._bucket_episode.suspend_resets(False)  # noqa: FBT003
         if self._beer_pong_episode is not None:
             self._beer_pong_episode.suspend_resets(False)  # noqa: FBT003
+        if self._beer_pong_task is not None:
+            self._beer_pong_task.set_defer_removal(False)
+            self._beer_pong_pending_since = time.monotonic() if self._beer_pong_task.has_pending_removal else None
         self._set_max_attempts(DEFAULT_MAX_ATTEMPTS)
 
     def _prepare(  # noqa: PLR0911 - one return per preparation step

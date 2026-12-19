@@ -161,6 +161,41 @@ class TestViewerLaunch:
             rebind.bind(("127.0.0.1", port))
 
 
+class TestViewerRefresh:
+    def test_fixed_geometry_is_replaced_without_rebuilding_the_viewer(self) -> None:
+        model = mujoco.MjModel.from_xml_string(
+            """<mujoco>
+                <asset><material name="red" rgba="1 0 0 1"/></asset>
+                <worldbody><geom type="box" size="0.1 0.1 0.1" material="red"/></worldbody>
+            </mujoco>"""
+        )
+        data = mujoco.MjData(model)
+        viewer = _viewer()
+        viewer.server = server = MagicMock()
+        viewer.scene = scene = MagicMock()
+        old = MagicMock()
+        scene._fixed_geom_handles = {(0, 0, 0): old}  # noqa: SLF001
+        scene.geom_groups_visible = [True, True, True, False, False, False]
+        new = MagicMock()
+        server.scene.add_mesh_trimesh.return_value = new
+
+        viewer.refresh_fixed_geometry(model, data)
+
+        old.remove.assert_called_once()
+        assert scene._fixed_geom_handles == {(0, 0, 0): new}  # noqa: SLF001
+        server.gui.reset.assert_not_called()
+        server.scene.reset.assert_not_called()
+        name = server.scene.add_mesh_trimesh.call_args.args[0]
+        assert name == "/fixed_bodies/world/group0"
+        assert server.scene.add_mesh_trimesh.call_args.kwargs["cast_shadow"] is True
+        assert server.scene.add_mesh_trimesh.call_args.kwargs["receive_shadow"] == 0.2  # noqa: PLR2004
+
+    def test_fixed_geometry_refresh_is_a_noop_without_a_viewer_scene(self, model_data) -> None:
+        viewer = _viewer()
+        viewer.refresh_fixed_geometry(*model_data)
+        assert viewer.scene is None
+
+
 class TestViewerRebuild:
     def test_failed_rebuild_clears_the_stale_scene(self, model_data) -> None:
         """A rebuild failure must not leave the old (now-mismatched) scene wired up."""
