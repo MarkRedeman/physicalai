@@ -74,31 +74,46 @@ def run(
     completed = 0
     tick = 0
     while completed < episodes:
-        episode_ticks = 0
+        demo.begin_throw()
+        game_ticks = 0
         while True:
             demo.step(data, CONTROL_DT, apply=True)
             for _ in range(substeps):
                 mujoco.mj_step(model, data)
             task.evaluate(model, data)
-            episode_ticks += 1
+            game_ticks += 1
             tick += 1
             if writer is not None and renderer is not None and tick % frame_every == 0:
                 renderer.update_scene(data, camera="overview")
                 writer.write(cv2.cvtColor(renderer.render(), cv2.COLOR_RGB2BGR))
             if demo.phase == "done":
-                outcome = demo.outcome or "unknown"
-                outcomes[outcome] += 1
-                completed += 1
-                print(
-                    f"game {completed}: {outcome} cups={task.score}/10 throws={task.throws}"
-                    f" failure={demo.failure} time={data.time:.2f}s"
-                )
-                if completed < episodes:
-                    demo.reset()
-                    task(model, data, rng)
-                    mujoco.mj_forward(model, data)
-                break
-            if episode_ticks * CONTROL_DT > max_episode_s:
+                if task.game_complete:
+                    outcome = demo.outcome or "unknown"
+                    outcomes[outcome] += 1
+                    completed += 1
+                    print(
+                        f"game {completed}: {outcome} cups={task.score}/10 throws={task.throws}"
+                        f" failure={demo.failure} time={data.time:.2f}s"
+                    )
+                    if completed < episodes:
+                        demo.reset()
+                        task(model, data, rng)
+                        mujoco.mj_forward(model, data)
+                    break
+                if demo.outcome == "failed":
+                    outcomes["failed"] += 1
+                    completed += 1
+                    print(
+                        f"game {completed}: failed cups={task.score}/10 throws={task.throws}"
+                        f" failure={demo.failure} time={data.time:.2f}s"
+                    )
+                    if completed < episodes:
+                        demo.reset()
+                        task(model, data, rng)
+                        mujoco.mj_forward(model, data)
+                    break
+                demo.begin_throw()
+            if game_ticks * CONTROL_DT > max_episode_s:
                 outcomes["timeout"] += 1
                 completed += 1
                 print(f"game {completed}: timeout score={task.score}/10 throws={task.throws}")

@@ -39,6 +39,7 @@ if TYPE_CHECKING:
 
     from physicalai_mujoco_plugin.autopilot import AutopilotMode, Demonstrator, EpisodeView
     from physicalai_mujoco_plugin.beer_pong import BeerPongEpisode, BeerPongTask
+    from physicalai_mujoco_plugin.beer_pong_demo import BeerPongDemonstrator
     from physicalai_mujoco_plugin.bucket_sort import BucketSortEpisode, BucketSortTask
     from physicalai_mujoco_plugin.bucket_sort_demo import BucketSortDemonstrator
 
@@ -47,7 +48,7 @@ DEFAULT_MAX_ATTEMPTS = 2
 here so that this module does not import the demonstrator)."""
 CONVEYOR_TASK = "Sort the items: cracked or purple ones into reject, the others into the bin of their color."
 """The instruction of every conveyor episode."""
-BEER_PONG_TASK = "Throw the ball into each cup until all ten cups are gone."
+BEER_PONG_TASK = "Throw the ball into a cup."
 BUCKET_SORT_OPTIONS = ("max_attempts", "recovery_fraction")
 """The episode options the bucket_sort scene takes; the conveyor takes none."""
 STUCK_SETTLE_S = 0.3
@@ -115,6 +116,8 @@ class _Applied:
     """The conveyor's episode count at ``begin``."""
     success_at: float | None = None
     placed_since: float | None = None
+    score_before: int = 0
+    """Beer-pong score when this throw episode started."""
 
 
 class ConveyorAutomation:
@@ -152,6 +155,7 @@ class ConveyorAutomation:
         """The bucket_sort scene's episode helper, whose own resets wait while an episode is applied."""
         self._beer_pong_task: BeerPongTask | None = None
         self._beer_pong_episode: BeerPongEpisode | None = None
+        self._beer_pong_demo: BeerPongDemonstrator | None = None
         self._bucket_demo: BucketSortDemonstrator | None = None
         """The bucket_sort scene's demonstrator, which episode options and stuck starts reach."""
         self._max_attempts = DEFAULT_MAX_ATTEMPTS
@@ -260,6 +264,9 @@ class ConveyorAutomation:
         if self._bucket_demo is not None:
             self._bucket_demo.close()  # its scene is gone: stop a plan in flight
         self._bucket_demo = demonstrator if isinstance(demonstrator, BucketSortDemonstrator) else None
+        from physicalai_mujoco_plugin.beer_pong_demo import BeerPongDemonstrator  # noqa: PLC0415
+
+        self._beer_pong_demo = demonstrator if isinstance(demonstrator, BeerPongDemonstrator) else None
         self.autopilot.bind(demonstrator, unavailable=unavailable)
         self._bucket_task = bucket_task if model is not None and conveyor is None else None
         self._beer_pong_task = beer_pong_task if model is not None and conveyor is None else None
@@ -390,6 +397,16 @@ class ConveyorAutomation:
         if self._beer_pong_episode is not None:
             self._beer_pong_episode.suspend_resets(applied is not None)
         targets = self.autopilot.step(data, dt) if step else None
+        if (
+            self._beer_pong_demo is not None
+            and self._applied is None
+            and step
+            and self.autopilot.mode == "drive"
+            and self._beer_pong_demo.awaiting_throw
+            and self._beer_pong_task is not None
+            and not self._beer_pong_task.game_complete
+        ):
+            self._beer_pong_demo.begin_throw()
         if targets is None:
             targets = self._reset_pose if self._reset_pose is not None else self._kept_target
         self._publish_leader(arm_targets if targets is None else targets)
@@ -458,9 +475,18 @@ class ConveyorAutomation:
             conveyor.set_feed_hold(True)
             conveyor.reset_items(model, data)
             self.autopilot.reset()
+        elif self._beer_pong_task is not None:
+            task = self._beer_pong_task
+            demo = self._beer_pong_demo
+            applied.score_before = task.score
+            if task.game_complete or demo is None or not demo.awaiting_throw:
+                applied.generation = (id(task), task.reset_count)
+                self._episode_reset = True  # reset to a fresh rack before this episode
+            else:
+                applied.generation = None  # next throw on the same rack; no scene reset
         else:
             self._set_max_attempts(view.options.max_attempts or DEFAULT_MAX_ATTEMPTS)
-            task = self._bucket_task if self._bucket_task is not None else self._beer_pong_task
+            task = self._bucket_task
             applied.generation = (id(task), task.reset_count) if task is not None else None
             self._episode_reset = True  # the robot resets the scene at the end of this tick
         return applied
@@ -502,8 +528,11 @@ class ConveyorAutomation:
             return
         beer_task = self._beer_pong_task
         if beer_task is not None:
-            generation = (id(beer_task), beer_task.reset_count)
             if applied.stage == "resetting":
+                if applied.generation is None:
+                    self._ready(applied, BEER_PONG_TASK)
+                    return
+                generation = (id(beer_task), beer_task.reset_count)
                 if generation == applied.generation:
                     if now - applied.since > PREPARE_TIMEOUT_S:
                         self.book.latch(episode_id, "aborted", reason="The scene did not reset for a new episode.")
@@ -563,6 +592,8 @@ class ConveyorAutomation:
         """The episode begins: the demonstrator leads from here, the feed runs and client actions count."""
         self._reset_pose = None
         self._drop_stuck_start()
+        if self._beer_pong_demo is not None and self._beer_pong_task is not None:
+            self._beer_pong_demo.begin_throw()
         conveyor = self._conveyor
         if conveyor is not None:
             conveyor.set_active(True)
@@ -625,18 +656,9 @@ class ConveyorAutomation:
         if outcome != "success":
             return None
         task = self._beer_pong_task
-        placed = task is not None and task.evaluate(model, data).game_complete
-        if episode.success_at is None:
-            episode.success_at = now
-        if not placed:
-            episode.placed_since = None
-        elif episode.placed_since is None:
-            episode.placed_since = now
-        if episode.placed_since is not None and now - episode.placed_since >= SUCCESS_HOLD_S:
-            return "success", True, None
-        if now - episode.success_at > SUCCESS_HOLD_TIMEOUT_S:
-            return "failure", False, "The final cup did not stay removed."
-        return None
+        if task is None or task.score <= episode.score_before:
+            return "failure", False, "No cup was removed."
+        return "success", True, None
 
     def _bucket_outcome(
         self, model: object, data: object, episode: _Applied, now: float

@@ -142,6 +142,18 @@ class TestScene:
         assert len(variants) > 1
         assert variants <= set(TABLE_VARIANTS)
 
+    def test_table_visual_changes_every_reset_even_with_a_fixed_layout_seed(self, sim) -> None:
+        task = _reset(sim, 123)
+        task.set_table_variant(None)
+        seen = []
+        positions = []
+        for _ in range(6):
+            task = _reset(sim, 123)
+            seen.append(task.table_variant)
+            positions.append(task.cup_positions)
+        assert positions[0] == positions[1] == positions[-1]  # layout still repeats with the seed
+        assert all(a != b for a, b in zip(seen, seen[1:], strict=False))
+
     def test_large_scene_resizes_table_and_uses_the_far_rack(self) -> None:
         scene = get_scene("beer_pong_large")
         large_sim = load_sim(
@@ -329,14 +341,18 @@ class TestDemonstrator:
         task = _reset(sim, 0)
         demo = BeerPongDemonstrator(sim.model, task)
         substeps = round(0.02 / float(sim.model.opt.timestep))
+        demo.begin_throw()
         for _ in range(1000):
             demo.step(sim.data, 0.02, apply=True)
             for _ in range(substeps):
                 mujoco.mj_step(sim.model, sim.data)
             task.evaluate(sim.model, sim.data)
-            if task.score >= 1 or demo.phase == "done":
+            if demo.phase == "done":
                 break
-        assert task.score >= 1
+        assert demo.phase == "done"
+        assert demo.outcome == "success", demo.failure
+        assert demo.awaiting_throw
+        assert task.score == 1
         assert len(task.active_cups) == CUP_COUNT - task.score
         assert task.last_scored_cup is not None
 
@@ -356,30 +372,52 @@ class TestDemonstrator:
         finally:
             robot.disconnect()
 
-    def test_autopilot_episode_throws_through_leader_loopback(self) -> None:
+    def test_autopilot_episode_records_one_throw_and_keeps_the_next_cup_rack(self) -> None:
         robot = MuJoCoRobot("rebot_b601", scene="beer_pong", cameras=[], http_port=0, seed=0, substeps=40)
         robot.connect()
         try:
             book = robot._automation.book
+            task = robot._sim.on_reset
             episode = book.create(EpisodeRequest())
             begun = False
             current = episode
-            for _ in range(1000):
-                if begun:
-                    leader = robot._automation.leader_snapshot()
-                    if leader.get("joint_positions") is not None:
-                        robot.send_action(np.asarray(leader["joint_positions"], dtype=np.float32))
+            previous_leader = None
+            for _ in range(1200):
+                leader = robot._automation.leader_snapshot()
+                if begun and previous_leader is not None and previous_leader.get("joint_positions") is not None:
+                    # Studio reads the leader at 100 Hz and feeds it back as an eased follower
+                    # action; beer_pong leader targets bypass that easing and must still score.
+                    robot._action_interval = 0.01
+                    robot.send_action(np.asarray(previous_leader["joint_positions"], dtype=np.float32))
+                previous_leader = leader
                 robot.get_observation()
                 book.leader_fields()
                 current = book.get(episode.id)
                 if current.phase == "ready" and not begun:
                     book.begin(episode.id)
                     begun = True
-                if robot._http_status()["episode"].get("score", 0) >= 1:
+                if current.phase == "ended":
                     break
             assert begun
-            assert robot._http_status()["episode"]["score"] >= 1
-            book.abort(episode.id)
-            assert book.get(episode.id).phase == "ended"
+            assert current.phase == "ended"
+            assert current.outcome == "success", current.reason
+            assert task.score == 1
+            assert len(task.active_cups) == CUP_COUNT - 1
+            reset_count = task.reset_count
+            positions = task.cup_positions
+
+            # Starting the next episode keeps the remaining rack and just records the next throw.
+            next_episode = book.create(EpisodeRequest())
+            for _ in range(200):
+                robot.get_observation()
+                book.leader_fields()
+                next = book.get(next_episode.id)
+                if next.phase == "ready":
+                    break
+            assert next.phase == "ready"
+            assert task.reset_count == reset_count
+            assert task.score == 1
+            assert task.cup_positions == positions
+            book.abort(next_episode.id)
         finally:
             robot.disconnect()

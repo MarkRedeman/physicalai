@@ -205,6 +205,9 @@ class BeerPongDemonstrator:
         self._score_before = 0
         self._throws = 0
         self._ball_pending_reset = False
+        self._pending_outcome: str | None = None
+        self.awaiting_throw = True
+        """True between throws, when the arm is home and the next ball is on the table."""
         self._start = np.concatenate([self._home, [GRIP_OPEN]])
         self._end = self._start.copy()
         self._duration = 1.0
@@ -247,12 +250,34 @@ class BeerPongDemonstrator:
         self._score_before = 0
         self._throws = 0
         self._ball_pending_reset = False
+        self._pending_outcome: str | None = None
+        self.awaiting_throw = True
+        """True between throws, when the arm is home and the next ball is on the table."""
         self._start = np.concatenate([self._home, [GRIP_OPEN]])
         self._end = self._start.copy()
         self._hold_target = self._start.copy()
         self._target = self._start.copy()
         self._reset_requested = False
         self._last_state = None
+
+    def begin_throw(self) -> None:
+        """Start one throw from the current table state (arm home, ball placed)."""
+        self._episode_seen = self.task.reset_count
+        self.phase = "settle"
+        self._phase_t = 0.0
+        self._plan = None
+        self._target_cup = None
+        self._score_before = self.task.score
+        self._ball_pending_reset = False
+        self._pending_outcome = None
+        self.outcome = None
+        self.failure = None
+        self._reset_requested = False
+        self.awaiting_throw = False
+        self._target = np.concatenate([self._home, [GRIP_OPEN]])
+        self._start = self._target.copy()
+        self._end = self._target.copy()
+        self._hold_target = self._target.copy()
 
     @property
     def target(self) -> np.ndarray | None:
@@ -274,6 +299,7 @@ class BeerPongDemonstrator:
             "cups_remaining": len(self.task.active_cups),
             "throws": self._throws,
             "target_cup": self._target_cup,
+            "awaiting_throw": self.awaiting_throw,
         }
 
     # ------------------------------------------------------------------
@@ -311,6 +337,8 @@ class BeerPongDemonstrator:
         self._score_before = self.task.score
         self._throws = 0
         self._ball_pending_reset = False
+        self._pending_outcome = None
+        self.awaiting_throw = False
         self._reset_requested = False
 
     def _target_for_now(self) -> np.ndarray:
@@ -378,9 +406,11 @@ class BeerPongDemonstrator:
                     self.outcome = "success"
                     self.phase = "done"
                     self._phase_t = 0.0
+                    self.awaiting_throw = False
                     logger.info("Beer pong: all ten cups cleared in {} throws", self._throws)
                 else:
                     self._ball_pending_reset = False
+                    self._pending_outcome = "success"
                     self._start_move("return", self._follow_q, self._home, GRIP_OPEN, GRIP_OPEN, RETURN_TIME_S)
             elif self._phase_t >= FOLLOW_TIME_S:
                 if self._throws >= MAX_THROWS:
@@ -388,6 +418,7 @@ class BeerPongDemonstrator:
                 else:
                     self.task.park_ball(self.model, data)
                     self._ball_pending_reset = True
+                    self._pending_outcome = "miss"
                     self._start_move("return", self._follow_q, self._home, GRIP_OPEN, GRIP_OPEN, RETURN_TIME_S)
         elif phase == "return":
             if self._phase_t >= RETURN_TIME_S:
@@ -395,8 +426,11 @@ class BeerPongDemonstrator:
                     self.task.reset_ball(self.model, data)
                     self._ball_pending_reset = False
                 self._plan = None
-                self.phase = "settle"
+                self.outcome = self._pending_outcome
+                self._pending_outcome = None
+                self.phase = "done"
                 self._phase_t = 0.0
+                self.awaiting_throw = True
         elif phase == "done":
             if self.reset_on_failure and self.outcome != "success" and self._phase_t >= RESET_DELAY_S:
                 self._reset_requested = True

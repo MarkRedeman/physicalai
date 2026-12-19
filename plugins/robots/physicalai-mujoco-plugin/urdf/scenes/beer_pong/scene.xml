@@ -18,6 +18,10 @@
   <option integrator="implicitfast" timestep="0.0005" cone="elliptic" iterations="100"
           ls_iterations="50" impratio="10" tolerance="1e-10"/>
   <include file="../scene_common.xml"/>
+  <visual>
+    <!-- Camera streams look closer to the browser viewer with a soft camera-side fill. -->
+    <headlight diffuse="0.25 0.25 0.25" specular="0.08 0.08 0.08" ambient="0.40 0.40 0.40"/>
+  </visual>
 
   <default>
     <!-- Visual-only generated meshes: flat colors only, no transparent primitives. -->
@@ -57,11 +61,11 @@
 
   <worldbody>
     <light name="key_light" pos="0.50 0 3.50" dir="0 0 -1" directional="true"
-           diffuse="0.55 0.55 0.55" castshadow="true"/>
+           diffuse="0.85 0.84 0.80" castshadow="true"/>
     <light name="fill_light" pos="1.00 1.00 3.50" dir="-0.227 -0.227 -0.947" directional="false"
-           cutoff="25" exponent="1" diffuse="0.45 0.45 0.45"/>
+           cutoff="25" exponent="1" diffuse="0.55 0.58 0.62"/>
     <light name="rim_light" pos="0.60 -1.50 2.50" dir="-0.20 0.45 -0.87" directional="false"
-           cutoff="30" exponent="1" diffuse="0.25 0.25 0.25" castshadow="false"/>
+           cutoff="30" exponent="1" diffuse="0.30 0.32 0.36" castshadow="false"/>
 
     <geom name="floor" type="plane" size="0 0 0.01" pos="0 0 -0.75" material="floor"
           condim="3" friction="0.5 0.005 0.0001"/>
@@ -451,10 +455,12 @@
 
     <frame name="robot_mount"/>
 
-    <!-- Over-the-shoulder view down the long table, framing the robot at x = 0 and cup at x = 0.90. -->
-    <body name="overview_camera_rig" pos="-0.85 -0.45 1.18" xyaxes="0.320498 -0.947249 0.000000 0.590695 0.199859 0.781751">
+    <!-- Side tripod view at chest height (~1.20 m), 1.15 m off the table edge, aimed across the
+         full table at the robot and cup rack. It frames both the 1.45 m and 1.70 m tables and can
+         be reproduced with a camera on a tripod beside the table. -->
+    <body name="overview_camera_rig" pos="0.15 -1.15 1.20" xyaxes="0.944497 -0.328521 0.000000 0.225577 0.648533 0.726994">
       <body name="overview_camera_tilt">
-        <camera name="overview" mode="fixed" fovy="55"/>
+        <camera name="overview" mode="fixed" fovy="50"/>
       </body>
     </body>
 

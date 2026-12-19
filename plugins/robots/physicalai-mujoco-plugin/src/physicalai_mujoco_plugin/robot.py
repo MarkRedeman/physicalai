@@ -440,6 +440,18 @@ class MuJoCoRobot(OperatorControls):
             return
         self._ignored_action_logged = False
         sim.bases.release_holds()
+        if (
+            sim.scene is not None
+            and sim.scene.scene_id in {"beer_pong", "beer_pong_large"}
+            and self._automation is not None
+            and self._automation.autopilot.mode == "leader"
+        ):
+            # The simulation's virtual leader already emits a smooth target stream. Applying the
+            # teleop easing on top shifts the calibrated throw release and makes Studio-recorded
+            # throws miss; write the leader sample directly so what is recorded is what runs.
+            self._ease = None
+            self._write_public(values)
+            return
         now = time.monotonic()
         if self._last_action_at is not None:
             gap = now - self._last_action_at

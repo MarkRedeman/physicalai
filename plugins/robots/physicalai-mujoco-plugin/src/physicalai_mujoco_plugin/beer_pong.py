@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 import numpy as np
+from loguru import logger
 
 from physicalai_mujoco_plugin.spawn import arm_footprint
 
@@ -441,6 +442,7 @@ class BeerPongTask:
         self._robot_roots = tuple(robot_roots)
         self._rack = RACK_LAYOUTS[rack_layout]
         self._table_variant = table_variant
+        self._style_rng = np.random.default_rng()
         self.table_variant: str | None = None
         """The table visual applied at the last reset (``blue``, ``white`` or ``wood``)."""
         self.visual_revision = 0
@@ -502,15 +504,18 @@ class BeerPongTask:
         self._rng = rng
         self.home_arm(model, data)
         apply_table_geometry(model, self._rack.table_end_x)
-        variant = (
-            self._table_variant
-            if self._table_variant is not None
-            else TABLE_VARIANTS[int(rng.integers(0, len(TABLE_VARIANTS)))]
-        )
+        if self._table_variant is not None:
+            variant = self._table_variant
+        else:
+            # Keep the visual change independent of a fixed layout seed, and never pick the
+            # style already on the table, so every fresh rack visibly changes surface.
+            choices = tuple(style for style in TABLE_VARIANTS if style != self.table_variant)
+            variant = choices[int(self._style_rng.integers(0, len(choices)))]
         if variant != self.table_variant:
             apply_table_style(model, variant)
             self.table_variant = variant
             self.visual_revision += 1
+            logger.info("Beer pong: table style {}", variant)
         self.cup_positions = sample_cup_positions(rng, self._rack.cup_layout)
         for name, (x, y) in zip(CUP_BODIES, self.cup_positions, strict=True):
             _set_free_pose(model, data, f"{name}:joint", (x, y, 0.0))
