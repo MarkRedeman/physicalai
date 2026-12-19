@@ -10,7 +10,7 @@ import mujoco
 import numpy as np
 import pytest
 
-from physicalai_mujoco_plugin.cameras import CameraConfig, CameraService
+from physicalai_mujoco_plugin.cameras import CameraConfig, CameraService, soften_shadow_frame
 from physicalai_mujoco_plugin.http_server import ResetCommand
 from physicalai_mujoco_plugin.scene_watch import SceneXmlWatcher
 from physicalai_mujoco_plugin.viewer import ViewerService
@@ -312,6 +312,17 @@ class TestCameraFrames:
     def test_mirror_flips_left_to_right_only(self, model_data) -> None:
         rendered = np.arange(4 * 6 * 3, dtype=np.uint8).reshape(4, 6, 3)
         np.testing.assert_array_equal(self._stream_one_frame(model_data, rendered, mirror=True), rendered[:, ::-1])
+
+    def test_soften_shadow_frame_lightens_and_blurs_a_hard_shadow(self) -> None:
+        plain = np.full((96, 128, 3), 200, dtype=np.uint8)
+        shadowed = plain.copy()
+        shadowed[30:70, 40:90] = 100
+        frame = soften_shadow_frame(shadowed, plain)
+        assert frame[50, 65, 0] > 120  # noqa: PLR2004 - lighter than the 100 hard shadow
+        assert frame[50, 65, 0] < 200  # noqa: PLR2004 - still visible
+        assert frame[50, 92, 0] < 200  # noqa: PLR2004 - softened edge bleeds outside
+        assert frame[0, 0, 0] == 200  # noqa: PLR2004
+        assert soften_shadow_frame(shadowed, plain[:, :64]).shape == shadowed.shape
 
     def test_stop_keeps_the_buffers_and_close_drops_them(self, model_data) -> None:
         service = CameraService([CameraConfig("overview")], render_in_thread=False)

@@ -37,6 +37,12 @@ CAMERA_ONLY_GEOM_GROUP = 5
 A scene puts geometry there that the cameras must see as on the real robot but that would block
 the operator's view in the 3D viewer, such as the OpenArm Cell's opaque walls behind its glass ones.
 """
+SOFT_SHADOW_STRENGTH = 0.70
+"""How much of MuJoCo's hard shadow remains after the camera-stream shadow softening pass."""
+SOFT_SHADOW_BLUR_FRACTION = 2.0 / 480.0
+"""Gaussian shadow-mask blur sigma as a fraction of the frame height (2 px at 640x480)."""
+SOFT_SHADOW_DOWNSAMPLE_MIN_SIZE = 64
+"""Smallest frame side that still blurs the shadow mask at half resolution."""
 
 
 @functools.cache
@@ -51,6 +57,70 @@ def camera_scene_option() -> object:
     option = mujoco.MjvOption()
     option.geomgroup[CAMERA_ONLY_GEOM_GROUP] = 1
     return option
+
+
+def soften_shadow_frame(shadowed: np.ndarray, plain: np.ndarray) -> np.ndarray:
+    """Soften and lighten the hard cast shadows of a camera frame.
+
+    MuJoCo's classic renderer draws hard-edged shadows that remove all direct light, while the
+    browser viewer draws soft, light shadows over the lit scene. The per-pixel ratio of the
+    shadowed frame to the same scene rendered without shadows is the shadow mask; blurring and
+    attenuating it gives camera streams a similar soft, translucent shadow.
+
+    Args:
+        shadowed: Frame rendered with shadows enabled, shape ``(H, W, 3)``.
+        plain: The same frame rendered with shadows disabled.
+
+    Returns:
+        The softened RGB frame, or *shadowed* unchanged if the shapes differ.
+    """
+    if shadowed.shape != plain.shape:
+        return shadowed
+    import cv2  # noqa: PLC0415 - only needed when a shadow-casting scene streams
+
+    height, width = plain.shape[:2]
+    sigma = max(1.0, height * SOFT_SHADOW_BLUR_FRACTION)
+    factor = 2 if min(height, width) >= SOFT_SHADOW_DOWNSAMPLE_MIN_SIZE else 1
+    if factor > 1:
+        size = (width // factor, height // factor)
+        shadowed = cv2.resize(shadowed, size, interpolation=cv2.INTER_AREA)
+        plain_small = cv2.resize(plain, size, interpolation=cv2.INTER_AREA)
+    else:
+        plain_small = plain
+    # OpenCV's uint8 divide leaves the mask at 255 where there is no shadow and 0 in full shadow.
+    mask = cv2.divide(shadowed, plain_small, scale=255.0)
+    if factor > 1:
+        mask = cv2.GaussianBlur(mask, (0, 0), sigma / factor)
+        mask = cv2.resize(mask, (width, height), interpolation=cv2.INTER_LINEAR)
+    else:
+        mask = cv2.GaussianBlur(mask, (0, 0), sigma)
+    gain = cv2.convertScaleAbs(mask, alpha=SOFT_SHADOW_STRENGTH, beta=255.0 * (1.0 - SOFT_SHADOW_STRENGTH))
+    return cv2.multiply(plain, gain, scale=1.0 / 255.0)
+
+
+def _render_camera_frame(renderer: object) -> np.ndarray:
+    """Render one RGB frame, using the softened-shadow pass when the scene casts shadows.
+
+    Returns:
+        The rendered RGB frame.
+    """
+    import mujoco  # noqa: PLC0415
+
+    scene = getattr(renderer, "scene", None)
+    model = getattr(renderer, "model", None)
+    if not isinstance(scene, mujoco.MjvScene) or not isinstance(model, mujoco.MjModel):
+        return renderer.render()[:, :, :3]  # type: ignore[attr-defined]
+    shadow_flag = int(mujoco.mjtRndFlag.mjRND_SHADOW)
+    if not scene.flags[shadow_flag] or not bool(np.any(model.light_castshadow)):
+        return renderer.render()[:, :, :3]  # type: ignore[attr-defined]
+    scene.flags[shadow_flag] = 1
+    shadowed = renderer.render()[:, :, :3]  # type: ignore[attr-defined]
+    scene.flags[shadow_flag] = 0
+    try:
+        plain = renderer.render()[:, :, :3]  # type: ignore[attr-defined]
+    finally:
+        scene.flags[shadow_flag] = 1
+    return soften_shadow_frame(shadowed, plain)
 
 
 _GL_PROBE = """
@@ -316,7 +386,7 @@ class CameraService:
                 renderer.update_scene(data, camera=config.name, scene_option=camera_scene_option())
                 # mujoco.Renderer already returns the image upright (it flips the
                 # OpenGL read-back itself), so the frame is used as rendered.
-                frame = renderer.render()[:, :, :3]
+                frame = _render_camera_frame(renderer)
             except (RuntimeError, ValueError) as exc:
                 logger.debug("Camera render error for '{}': {}", config.name, exc)
                 continue
@@ -371,4 +441,5 @@ __all__ = [
     "RenderingProbe",
     "camera_scene_option",
     "offscreen_rendering_available",
+    "soften_shadow_frame",
 ]

@@ -116,10 +116,30 @@ class TestScene:
         assert model.geom_type[ball_geom] == mujoco.mjtGeom.mjGEOM_SPHERE
         assert model.geom_size[ball_geom][0] == pytest.approx(BALL_RADIUS)
 
+    def test_lighting_uses_one_angled_shadow_key_with_a_tight_shadow_map(self, sim) -> None:
+        model = sim.model
+        key = model.light("key_light").id
+        fill = model.light("fill_light").id
+        rim = model.light("rim_light").id
+        assert model.light_castshadow[key]
+        assert not model.light_castshadow[fill]
+        assert not model.light_castshadow[rim]
+        direction = np.asarray(model.light_dir[key], dtype=float)
+        assert direction[2] < -0.9  # noqa: PLR2004 - overhead like the browser viewer
+        assert direction[0] > 0.1  # noqa: PLR2004 - angled so shadows are visible beside objects
+        assert direction[1] < -0.1
+        # A directional light's position stays on its direction axis, keeping the shadow map clean.
+        offset = np.asarray(model.light_pos[key], dtype=float) - np.array([0.525, 0.0, 0.0])
+        assert np.linalg.norm(np.cross(offset, direction)) < 1e-3  # noqa: PLR2004
+        assert float(np.dot(offset, direction)) < 0
+        assert model.vis.map.shadowclip == pytest.approx(0.5)
+
 
     def test_table_visual_variants_switch_materials_and_revision(self, sim) -> None:
         task = _reset(sim, 0)
         assert task.table_variant in TABLE_VARIANTS
+        task.set_table_variant("wood")
+        task(sim.model, sim.data, np.random.default_rng(0))
         for variant in TABLE_VARIANTS:
             task.set_table_variant(variant)
             before = task.visual_revision
