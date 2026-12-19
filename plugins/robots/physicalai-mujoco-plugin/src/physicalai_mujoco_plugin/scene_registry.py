@@ -17,7 +17,8 @@ import numpy as np
 from physicalai_mujoco_plugin._urdf import get_urdf_path
 from physicalai_mujoco_plugin.beer_pong import (
     BALL_JOINT as BEER_PONG_BALL_JOINT,
-    CUP_JOINT as BEER_PONG_CUP_JOINT,
+    CUP_BODIES as BEER_PONG_CUP_BODIES,
+    CUP_JOINTS as BEER_PONG_CUP_JOINTS,
     BeerPongTask,
 )
 from physicalai_mujoco_plugin.bucket_sort import BUCKET_JOINTS as BUCKET_SORT_BUCKET_JOINTS
@@ -786,10 +787,10 @@ _SCENES: dict[str, SceneConfig] = {
     "beer_pong": SceneConfig(
         scene_id="beer_pong",
         display_name="Beer Pong",
-        description="Pick a randomly placed ping-pong ball up and throw it into the cup",
+        description="Pick a ping-pong ball up and throw it into each of the ten cups",
         scene_xml_relpath="scenes/beer_pong/scene.xml",
-        free_joints=(BEER_PONG_BALL_JOINT, BEER_PONG_CUP_JOINT),
-        target_bodies=("cup",),
+        free_joints=(BEER_PONG_BALL_JOINT, *BEER_PONG_CUP_JOINTS),
+        target_bodies=BEER_PONG_CUP_BODIES,
         spawn_center=(0.30, 0.0),
         spawn_min_r=0.05,
         spawn_max_r=0.16,

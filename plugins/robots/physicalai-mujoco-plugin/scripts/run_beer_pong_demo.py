@@ -53,7 +53,7 @@ def run(
     seed: int,
     video: Path | None = None,
     fps: int = 30,
-    max_episode_s: float = 15.0,
+    max_episode_s: float = 180.0,
 ) -> Counter[str]:
     """Run *episodes* episodes and return the outcome counts."""
     model, data, task, rng = _build(seed)
@@ -89,7 +89,7 @@ def run(
                 outcomes[outcome] += 1
                 completed += 1
                 print(
-                    f"episode {completed}: {outcome} spawn={task.spawn_position}"
+                    f"game {completed}: {outcome} cups={task.score}/10 throws={task.throws}"
                     f" failure={demo.failure} time={data.time:.2f}s"
                 )
                 if completed < episodes:
@@ -100,7 +100,7 @@ def run(
             if episode_ticks * CONTROL_DT > max_episode_s:
                 outcomes["timeout"] += 1
                 completed += 1
-                print(f"episode {completed}: timeout spawn={task.spawn_position}")
+                print(f"game {completed}: timeout score={task.score}/10 throws={task.throws}")
                 if completed < episodes:
                     demo.reset()
                     task(model, data, rng)

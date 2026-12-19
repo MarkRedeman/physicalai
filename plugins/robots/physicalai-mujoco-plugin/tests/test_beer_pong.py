@@ -1,7 +1,7 @@
 # Copyright (C) 2026 Intel Corporation
 # SPDX-License-Identifier: Apache-2.0
 
-"""Beer-pong scene: random ball placement, scoring, and the scripted pick-and-throw."""
+"""Beer-pong scene: randomized rack and ball placement, cup scoring, and the scripted throws."""
 
 from __future__ import annotations
 
@@ -15,9 +15,13 @@ from physicalai_mujoco_plugin.beer_pong import (
     BALL_RADIUS,
     BALL_SPAWN_X,
     BALL_SPAWN_Y,
+    CUP_BODIES,
+    CUP_COUNT,
+    CUP_DIAMETER,
     CUP_HEIGHT,
-    CUP_JOINT,
-    CUP_REST_POSITION,
+    CUP_JITTER_XY,
+    CUP_JOINTS,
+    CUP_LAYOUT,
     BeerPongEpisode,
     BeerPongTask,
     cup_local,
@@ -64,11 +68,18 @@ def _set_ball(sim, position: tuple[float, float, float], velocity: tuple[float, 
     mujoco.mj_forward(model, data)
 
 
-def _cup_drop(task: BeerPongTask, sim, velocity=(0.0, 0.0, 0.0)):
-    """Give the ball a downward crossing of the rim, then land it at the water surface."""
-    _set_ball(sim, (CUP_REST_POSITION[0], CUP_REST_POSITION[1], CUP_HEIGHT + 0.04))
+def _ball_at_cup_local(sim, cup_name: str, local: tuple[float, float, float], velocity=(0.0, 0.0, 0.0)) -> None:
+    body = sim.model.body(cup_name).id
+    rotation = sim.data.xmat[body].reshape(3, 3)
+    world = sim.data.xpos[body] + rotation @ np.asarray(local, dtype=np.float64)
+    _set_ball(sim, tuple(float(v) for v in world), velocity)
+
+
+def _cup_drop(task: BeerPongTask, sim, cup_name: str = CUP_BODIES[0], velocity=(0.0, 0.0, 0.0)):
+    """Give the ball a downward crossing of *cup_name*'s rim, then land it at the water surface."""
+    _ball_at_cup_local(sim, cup_name, (0.0, 0.0, CUP_HEIGHT + 0.04))
     task.evaluate(sim.model, sim.data)
-    _set_ball(sim, (CUP_REST_POSITION[0] + 0.005, CUP_REST_POSITION[1] - 0.004, 0.082), velocity)
+    _ball_at_cup_local(sim, cup_name, (0.005, -0.004, 0.082), velocity)
     return task.evaluate(sim.model, sim.data)
 
 
@@ -77,22 +88,23 @@ class TestScene:
         scene = get_scene("beer_pong")
         assert scene.robots == ("rebot_b601",)
         assert scene.arm_counts == (1,)
-        assert scene.free_joints == (BALL_JOINT, CUP_JOINT)
+        assert scene.free_joints == (BALL_JOINT, *CUP_JOINTS)
+        assert scene.target_bodies == CUP_BODIES
         assert scene.overview_styles == ("shoulder", "front")
         assert "beer_pong" in list_scenes_for(REBOT, 1)
         assert "beer_pong" not in list_scenes_for(REBOT, 2)
 
-    def test_compiled_model_holds_the_ball_and_filled_cup(self, sim) -> None:
+    def test_compiled_model_holds_the_ball_and_ten_filled_cups(self, sim) -> None:
         model = sim.model
         assert sim.robot_roots
         assert model.camera("overview").id >= 0
         assert model.camera("cup").id >= 0
         ball = model.body("ball").id
-        cup = model.body("cup").id
         assert model.body_mass[ball] == pytest.approx(0.0027, abs=1e-6)
-        assert model.body_mass[cup] == pytest.approx(0.212, abs=1e-3)
-        for joint_name in (BALL_JOINT, CUP_JOINT):
-            joint = model.joint(joint_name)
+        for name in CUP_BODIES:
+            cup = model.body(name).id
+            assert model.body_mass[cup] == pytest.approx(0.212, abs=1e-3)
+            joint = model.joint(f"{name}:joint")
             assert joint.type[0] == mujoco.mjtJoint.mjJNT_FREE
         ball_geom = int(np.flatnonzero(model.geom_bodyid == ball)[0])
         assert model.geom_type[ball_geom] == mujoco.mjtGeom.mjGEOM_SPHERE
@@ -100,22 +112,29 @@ class TestScene:
 
 
 class TestTask:
-    def test_reset_places_the_ball_reachably_and_repeats_with_a_seed(self, sim) -> None:
-        first = _reset(sim, 7)
-        first_position = first.spawn_position
-        assert first_position is not None
-        assert BALL_SPAWN_X[0] <= first_position[0] <= BALL_SPAWN_X[1]
-        assert BALL_SPAWN_Y[0] <= first_position[1] <= BALL_SPAWN_Y[1]
-        ball = sim.model.joint(BALL_JOINT)
-        dof = int(ball.dofadr[0])
-        assert np.allclose(sim.data.qvel[dof : dof + 6], 0.0)
-        cup = sim.model.joint(CUP_JOINT)
-        assert np.allclose(sim.data.qpos[cup.qposadr[0] : cup.qposadr[0] + 3], CUP_REST_POSITION, atol=1e-6)
+    def test_reset_places_a_jittered_non_overlapping_ten_cup_pyramid(self, sim) -> None:
+        task = _reset(sim, 7)
+        assert len(task.cup_positions) == CUP_COUNT
+        assert len(set(task.cup_positions)) == CUP_COUNT
+        for (x, y), (base_x, base_y) in zip(task.cup_positions, CUP_LAYOUT, strict=True):
+            assert abs(x - base_x) <= CUP_JITTER_XY + 1e-9
+            assert abs(y - base_y) <= CUP_JITTER_XY + 1e-9
+        for index, (x, y) in enumerate(task.cup_positions):
+            for other_x, other_y in task.cup_positions[index + 1 :]:
+                assert np.hypot(x - other_x, y - other_y) >= CUP_DIAMETER
+        first_positions = task.cup_positions
+        ball_position = task.spawn_position
+        assert ball_position is not None
+        assert BALL_SPAWN_X[0] <= ball_position[0] <= BALL_SPAWN_X[1]
+        assert BALL_SPAWN_Y[0] <= ball_position[1] <= BALL_SPAWN_Y[1]
 
         again = _reset(sim, 7)
-        assert again.spawn_position == first_position
+        assert again.cup_positions == first_positions
+        assert again.spawn_position == ball_position
+        other = _reset(sim, 8)
+        assert other.cup_positions != first_positions
 
-    def test_reset_samples_varied_positions(self, sim) -> None:
+    def test_reset_samples_varied_ball_positions(self, sim) -> None:
         positions = []
         for seed in range(12):
             task = _reset(sim, seed)
@@ -125,22 +144,78 @@ class TestTask:
         assert max(ys) - min(ys) > 0.10
         assert len(set(positions)) > 8
 
-    def test_scores_only_a_resting_ball_that_entered_through_the_rim(self, sim) -> None:
+    def test_scores_and_removes_one_cup_per_resting_ball(self, sim) -> None:
         task = _reset(sim, 0)
-        state = _cup_drop(task, sim)
-        assert state.entered and state.in_cup and state.resting and state.success
+        cup_name = task.active_cups[0]
+        state = _cup_drop(task, sim, cup_name)
+        assert state.success
+        assert state.scored_cup == cup_name
+        assert state.score == 1
+        assert state.cups_remaining == CUP_COUNT - 1
+        assert CUP_COUNT - 1 == len(task.active_cups)
+        assert cup_name not in task.active_cups
+        assert not state.game_complete
 
-        task = _reset(sim, 0)
-        state = _cup_drop(task, sim, velocity=(0.25, 0.0, 0.0))
-        assert state.in_cup and not state.resting and not state.success
-
-        task = _reset(sim, 0)
-        # Resting in the cup without ever crossing the rim from above does not count.
-        _set_ball(sim, (CUP_REST_POSITION[0], CUP_REST_POSITION[1], 0.082))
+        task.reset_ball(sim.model, sim.data, np.random.default_rng(1))
         state = task.evaluate(sim.model, sim.data)
-        assert state.in_cup and not state.entered and not state.success
+        assert not state.success and state.score == 1
+
+    def test_moving_ball_is_not_scored_or_removed(self, sim) -> None:
+        task = _reset(sim, 0)
+        cup_name = task.active_cups[0]
+        state = _cup_drop(task, sim, cup_name, velocity=(0.25, 0.0, 0.0))
+        assert state.in_cup and not state.resting
+        assert not state.success
+        assert len(task.active_cups) == CUP_COUNT
+
+    def test_resting_in_a_cup_without_rim_entry_does_not_score(self, sim) -> None:
+        task = _reset(sim, 0)
+        cup_name = task.active_cups[0]
+        _ball_at_cup_local(sim, cup_name, (0.0, 0.0, 0.082))
+        state = task.evaluate(sim.model, sim.data)
+        assert state.in_cup and not state.entered
+        assert not state.success
+        assert len(task.active_cups) == CUP_COUNT
+
+    def test_ball_outside_the_cups_does_not_score(self, sim) -> None:
+        task = _reset(sim, 0)
+        _set_ball(sim, (0.55, 0.0, CUP_HEIGHT + 0.04))
+        task.evaluate(sim.model, sim.data)
+        _set_ball(sim, (0.55, 0.0, BALL_RADIUS))
+        state = task.evaluate(sim.model, sim.data)
+        assert not state.in_cup
+        assert not state.success
+        assert len(task.active_cups) == CUP_COUNT
+
+    def test_all_ten_cups_complete_the_game_and_reset_the_rack(self, sim) -> None:
+        task = _reset(sim, 2)
+        resets: list[int] = []
+
+        def reset() -> None:
+            resets.append(task.score)
+            task(sim.model, sim.data, np.random.default_rng(100 + len(resets)))
+
+        episode = BeerPongEpisode(task, reset, success_dwell_s=0.5)
+        for index in range(CUP_COUNT):
+            assert not task.game_complete
+            cup_name = task.active_cups[0]
+            _cup_drop(task, sim, cup_name)
+            episode.update(sim.model, sim.data)
+            assert task.score == index + 1
+            if index < CUP_COUNT - 1:
+                assert episode.status()["phase"] == "idle"
+                task.reset_ball(sim.model, sim.data, np.random.default_rng(index + 10))
+        assert task.game_complete
+        assert episode.status()["success"]
+        sim.data.time += 0.6
+        episode.update(sim.model, sim.data)
+        assert resets == [CUP_COUNT]
+        assert episode.status()["episode_count"] == 1
+        assert len(task.active_cups) == CUP_COUNT
+        assert task.score == 0
 
     def test_ball_table_bounce_is_in_the_calibrated_range(self, sim) -> None:
+        _reset(sim, 0)
         drop_bottom = 0.305
         _set_ball(sim, (0.50, 0.0, BALL_RADIUS + drop_bottom))
         lowest = np.inf
@@ -155,30 +230,6 @@ class TestTask:
         restitution = float(np.sqrt(rebound / drop_bottom))
         assert 0.65 < restitution < 0.95
 
-    def test_ball_outside_the_cup_does_not_score(self, sim) -> None:
-        task = _reset(sim, 0)
-        _set_ball(sim, (CUP_REST_POSITION[0] + 0.2, 0.0, CUP_HEIGHT + 0.04))
-        task.evaluate(sim.model, sim.data)
-        _set_ball(sim, (CUP_REST_POSITION[0] + 0.2, 0.0, BALL_RADIUS))
-        state = task.evaluate(sim.model, sim.data)
-        assert not state.in_cup and not state.success
-
-    def test_episode_scores_once_and_resets_after_the_dwell(self, sim) -> None:
-        task = _reset(sim, 2)
-        resets = []
-        episode = BeerPongEpisode(task, lambda: resets.append(True), success_dwell_s=0.5)
-        assert episode.update(sim.model, sim.data) is None
-        _cup_drop(task, sim, velocity=(0.2, 0.0, 0.0))  # moving, not successful yet
-        episode.update(sim.model, sim.data)
-        assert episode.status()["episode_count"] == 0
-        _cup_drop(task, sim)
-        episode.update(sim.model, sim.data)
-        assert episode.status()["success"]
-        sim.data.time += 0.6
-        episode.update(sim.model, sim.data)
-        assert resets == [True]
-        assert episode.status()["episode_count"] == 1
-
 
 class TestDemonstrator:
     def test_grasp_ik_reaches_the_spawn_rectangle_corners(self, sim) -> None:
@@ -187,30 +238,46 @@ class TestDemonstrator:
         for xy in ((0.22, -0.15), (0.36, 0.15), (0.30, 0.0), (0.23, 0.14), (0.36, -0.14)):
             assert ik.grasp_pose(home, xy) is not None, xy
 
-    def test_mujoco_robot_autopilot_drive_scores(self) -> None:
+    def test_scripted_pick_and_throw_scores_a_cup(self, sim) -> None:
+        task = _reset(sim, 0)
+        demo = BeerPongDemonstrator(sim.model, task)
+        substeps = round(0.02 / float(sim.model.opt.timestep))
+        for _ in range(1000):
+            demo.step(sim.data, 0.02, apply=True)
+            for _ in range(substeps):
+                mujoco.mj_step(sim.model, sim.data)
+            task.evaluate(sim.model, sim.data)
+            if task.score >= 1 or demo.phase == "done":
+                break
+        assert task.score >= 1
+        assert len(task.active_cups) == CUP_COUNT - task.score
+        assert task.last_scored_cup is not None
+
+    def test_mujoco_robot_autopilot_drive_removes_a_cup(self) -> None:
         robot = MuJoCoRobot("rebot_b601", scene="beer_pong", cameras=[], http_port=0, seed=0, substeps=40)
         robot.connect()
         try:
             robot._automation.set_autopilot("drive")
-            for _ in range(500):
+            status = robot._http_status()
+            for _ in range(1000):
                 robot.get_observation()
                 status = robot._http_status()
-                if status["autopilot"].get("outcome") in {"success", "miss", "failed"}:
+                if status["episode"].get("score", 0) >= 1 or status["autopilot"].get("outcome") == "failed":
                     break
-            assert status["autopilot"]["outcome"] == "success"
             assert status["episode"]["kind"] == "beer_pong"
-            assert status["episode"]["success"]
+            assert status["episode"]["score"] >= 1
         finally:
             robot.disconnect()
 
-    def test_autopilot_episode_scores_through_leader_loopback(self) -> None:
+    def test_autopilot_episode_throws_through_leader_loopback(self) -> None:
         robot = MuJoCoRobot("rebot_b601", scene="beer_pong", cameras=[], http_port=0, seed=0, substeps=40)
         robot.connect()
         try:
             book = robot._automation.book
             episode = book.create(EpisodeRequest())
             begun = False
-            for _ in range(700):
+            current = episode
+            for _ in range(1000):
                 if begun:
                     leader = robot._automation.leader_snapshot()
                     if leader.get("joint_positions") is not None:
@@ -221,25 +288,11 @@ class TestDemonstrator:
                 if current.phase == "ready" and not begun:
                     book.begin(episode.id)
                     begun = True
-                if current.phase == "ended":
+                if robot._http_status()["episode"].get("score", 0) >= 1:
                     break
-            assert current.phase == "ended"
-            assert current.outcome == "success"
+            assert begun
+            assert robot._http_status()["episode"]["score"] >= 1
+            book.abort(episode.id)
+            assert book.get(episode.id).phase == "ended"
         finally:
             robot.disconnect()
-
-    def test_scripted_pick_and_throw_scores(self, sim) -> None:
-        task = _reset(sim, 0)
-        demo = BeerPongDemonstrator(sim.model, task)
-        substeps = round(0.02 / float(sim.model.opt.timestep))
-        for _ in range(500):
-            demo.step(sim.data, 0.02, apply=True)
-            for _ in range(substeps):
-                mujoco.mj_step(sim.model, sim.data)
-            task.evaluate(sim.model, sim.data)
-            if demo.phase == "done":
-                break
-        assert demo.phase == "done"
-        assert demo.outcome == "success", demo.failure
-        ball = cup_local(sim.model, sim.data, sim.data.xpos[sim.model.body("ball").id])
-        assert np.linalg.norm(ball[:2]) < 0.04

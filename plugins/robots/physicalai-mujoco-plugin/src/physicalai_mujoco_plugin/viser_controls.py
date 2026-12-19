@@ -541,11 +541,13 @@ def _episode_markdown(episode: Mapping[str, Any]) -> str:
     if beer_pong:
         state = episode.get("state") or {}
         ball = state.get("ball_position") or [0.0, 0.0, 0.0]
-        entered = "yes" if episode.get("entered") else "no"
-        resting = "yes" if episode.get("resting") else "no"
+        remaining = int(episode.get("cups_remaining", 0))
+        lines[:0] = [
+            f"**Cups remaining:** {remaining} / {int(episode.get('cup_count', 10))}",
+            f"**Throws:** {int(episode.get('throws', 0))}",
+        ]
         lines.extend([
             f"**Ball:** ({float(ball[0]):.2f}, {float(ball[1]):.2f}, {float(ball[2]):.2f}) m",
-            f"**Entered / resting:** {entered} / {resting}",
         ])
     return "  \n".join(lines)
 
@@ -908,7 +910,7 @@ class SimControlPanel:
                 hint=(
                     "Start a new episode after the named object rests in the named bucket"
                     if episode.get("kind") == "bucket_sort"
-                    else "Start a new episode after the ball rests in the cup"
+                    else "Start a new rack after all ten cups are removed"
                     if episode.get("kind") == "beer_pong"
                     else "Respawn the cube after it rests on the target"
                 ),

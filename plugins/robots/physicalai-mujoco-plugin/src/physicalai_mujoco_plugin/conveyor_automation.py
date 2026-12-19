@@ -47,7 +47,7 @@ DEFAULT_MAX_ATTEMPTS = 2
 here so that this module does not import the demonstrator)."""
 CONVEYOR_TASK = "Sort the items: cracked or purple ones into reject, the others into the bin of their color."
 """The instruction of every conveyor episode."""
-BEER_PONG_TASK = "Pick up the ball and throw it into the cup."
+BEER_PONG_TASK = "Throw the ball into each cup until all ten cups are gone."
 BUCKET_SORT_OPTIONS = ("max_attempts", "recovery_fraction")
 """The episode options the bucket_sort scene takes; the conveyor takes none."""
 STUCK_SETTLE_S = 0.3
@@ -64,7 +64,7 @@ SUCCESS_HOLD_S = 1.0
 in its bucket, and the episode ends with the arm settling instead of on the tick the object landed."""
 SUCCESS_HOLD_TIMEOUT_S = 4.0
 """Simulated seconds after the demonstrator's success the object may take to hold; then it is a failure."""
-EPISODE_LIMIT_S = {"conveyor": 300.0, "bucket_sort": 120.0, "beer_pong": 60.0}
+EPISODE_LIMIT_S = {"conveyor": 300.0, "bucket_sort": 120.0, "beer_pong": 300.0}
 """Simulated seconds an episode may run; then it ends as ``stalled``."""
 
 StuckStartState = Literal["planning", "moving", "ready", "disturbed", "unavailable"]
@@ -625,7 +625,7 @@ class ConveyorAutomation:
         if outcome != "success":
             return None
         task = self._beer_pong_task
-        placed = task is not None and task.evaluate(model, data).success
+        placed = task is not None and task.evaluate(model, data).game_complete
         if episode.success_at is None:
             episode.success_at = now
         if not placed:
@@ -635,7 +635,7 @@ class ConveyorAutomation:
         if episode.placed_since is not None and now - episode.placed_since >= SUCCESS_HOLD_S:
             return "success", True, None
         if now - episode.success_at > SUCCESS_HOLD_TIMEOUT_S:
-            return "failure", False, "The ball did not stay in the cup."
+            return "failure", False, "The final cup did not stay removed."
         return None
 
     def _bucket_outcome(

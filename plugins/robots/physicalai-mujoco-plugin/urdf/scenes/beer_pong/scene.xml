@@ -86,41 +86,357 @@
             contype="1" conaffinity="1" density="0"/>
     </body>
 
-    <!-- BPONG-style 16 oz cup: hollow red visual mesh + water surface, and a collision
-         compound of 20 overlapping tapered wall boxes, bottom cylinder and damped water disk.
-         Everything is in the cup body, so it moves with the cup. -->
-    <body name="cup" pos="0.90 0 0">
-      <joint type="free" name="cup:joint"/>
+    <!-- Ten BPONG-style 16 oz cups in a 1-2-3-4 pyramid (near to far), each a free body of a
+         filled cup: hollow red visual mesh + water surface, and a collision compound of 20
+         overlapping tapered wall boxes, bottom cylinder and damped water disk. Everything is in
+         the cup body, so it moves with the cup; a scored cup is parked off the table by the task. -->
+    <body name="cup_0" pos="0.7910 0.0000 0">
+      <joint type="free" name="cup_0:joint"/>
       <inertial pos="0 0 0.034" mass="0.212" diaginertia="1.4e-4 1.4e-4 1.5e-4"/>
 
-      <geom class="cup_visual" name="cup_visual" mesh="cup_visual" material="cup_plastic"/>
-      <geom class="cup_visual" name="water_surface_visual" mesh="water_surface" material="water"/>
+      <geom class="cup_visual" name="cup_0_visual" mesh="cup_visual" material="cup_plastic"/>
+      <geom class="cup_visual" name="cup_0_water_surface_visual" mesh="water_surface" material="water"/>
 
-      <geom class="cup_wall_collision" name="cup_wall_00" pos="0.036682 0.000000 0.059868" quat="0.99728417 0.00000000 0.07364977 0.00000000" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_01" pos="0.034887 0.011335 0.059868" quat="0.98500594 -0.01152136 0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_02" pos="0.029677 0.021561 0.059868" quat="0.94847361 -0.02275903 0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_03" pos="0.021561 0.029677 0.059868" quat="0.88858670 -0.03343630 0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_04" pos="0.011335 0.034887 0.059868" quat="0.80681984 -0.04329025 0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_05" pos="0.000000 0.036682 0.059868" quat="0.70518640 -0.05207826 0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_06" pos="-0.011335 0.034887 0.059868" quat="0.58618893 -0.05958392 0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_07" pos="-0.021561 0.029677 0.059868" quat="0.45275754 -0.06562243 0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_08" pos="-0.029677 0.021561 0.059868" quat="0.30817776 -0.07004510 0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_09" pos="-0.034887 0.011335 0.059868" quat="0.15600962 -0.07274302 0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_10" pos="-0.036682 0.000000 0.059868" quat="0.00000000 -0.07364977 0.00000000 0.99728417" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_11" pos="-0.034887 -0.011335 0.059868" quat="-0.15600962 -0.07274302 -0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_12" pos="-0.029677 -0.021561 0.059868" quat="-0.30817776 -0.07004510 -0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_13" pos="-0.021561 -0.029677 0.059868" quat="-0.45275754 -0.06562243 -0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_14" pos="-0.011335 -0.034887 0.059868" quat="-0.58618893 -0.05958392 -0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_15" pos="0.000000 -0.036682 0.059868" quat="-0.70518640 -0.05207826 -0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_16" pos="0.011335 -0.034887 0.059868" quat="-0.80681984 -0.04329025 -0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_17" pos="0.021561 -0.029677 0.059868" quat="-0.88858670 -0.03343630 -0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_18" pos="0.029677 -0.021561 0.059868" quat="-0.94847361 -0.02275903 -0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
-      <geom class="cup_wall_collision" name="cup_wall_19" pos="0.034887 -0.011335 0.059868" quat="-0.98500594 -0.01152136 -0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_00" pos="0.036682 0.000000 0.059868" quat="0.99728417 0.00000000 0.07364977 0.00000000" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_01" pos="0.034887 0.011335 0.059868" quat="0.98500594 -0.01152136 0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_02" pos="0.029677 0.021561 0.059868" quat="0.94847361 -0.02275903 0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_03" pos="0.021561 0.029677 0.059868" quat="0.88858670 -0.03343630 0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_04" pos="0.011335 0.034887 0.059868" quat="0.80681984 -0.04329025 0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_05" pos="0.000000 0.036682 0.059868" quat="0.70518640 -0.05207826 0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_06" pos="-0.011335 0.034887 0.059868" quat="0.58618893 -0.05958392 0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_07" pos="-0.021561 0.029677 0.059868" quat="0.45275754 -0.06562243 0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_08" pos="-0.029677 0.021561 0.059868" quat="0.30817776 -0.07004510 0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_09" pos="-0.034887 0.011335 0.059868" quat="0.15600962 -0.07274302 0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_10" pos="-0.036682 0.000000 0.059868" quat="0.00000000 -0.07364977 0.00000000 0.99728417" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_11" pos="-0.034887 -0.011335 0.059868" quat="-0.15600962 -0.07274302 -0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_12" pos="-0.029677 -0.021561 0.059868" quat="-0.30817776 -0.07004510 -0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_13" pos="-0.021561 -0.029677 0.059868" quat="-0.45275754 -0.06562243 -0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_14" pos="-0.011335 -0.034887 0.059868" quat="-0.58618893 -0.05958392 -0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_15" pos="0.000000 -0.036682 0.059868" quat="-0.70518640 -0.05207826 -0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_16" pos="0.011335 -0.034887 0.059868" quat="-0.80681984 -0.04329025 -0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_17" pos="0.021561 -0.029677 0.059868" quat="-0.88858670 -0.03343630 -0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_18" pos="0.029677 -0.021561 0.059868" quat="-0.94847361 -0.02275903 -0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_0_wall_19" pos="0.034887 -0.011335 0.059868" quat="-0.98500594 -0.01152136 -0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
 
-      <geom name="cup_bottom_collision" type="cylinder" pos="0 0 0.0015" size="0.0284 0.0015"
+      <geom name="cup_0_bottom_collision" type="cylinder" pos="0 0 0.0015" size="0.0284 0.0015"
             group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.6 0.005 0.0001"
             solref="-5e5 -100" contype="1" conaffinity="1" density="0"/>
-      <geom name="water_surface_collision" type="cylinder" pos="0 0 0.062" size="0.0365 0.0005"
+      <geom name="cup_0_water_surface_collision" type="cylinder" pos="0 0 0.062" size="0.0365 0.0005"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.02 0.005 0.0001"
+            solref="-4e4 -2000" contype="1" conaffinity="1" density="0"/>
+    </body>
+    <body name="cup_1" pos="0.8724 -0.0650 0">
+      <joint type="free" name="cup_1:joint"/>
+      <inertial pos="0 0 0.034" mass="0.212" diaginertia="1.4e-4 1.4e-4 1.5e-4"/>
+
+      <geom class="cup_visual" name="cup_1_visual" mesh="cup_visual" material="cup_plastic"/>
+      <geom class="cup_visual" name="cup_1_water_surface_visual" mesh="water_surface" material="water"/>
+
+      <geom class="cup_wall_collision" name="cup_1_wall_00" pos="0.036682 0.000000 0.059868" quat="0.99728417 0.00000000 0.07364977 0.00000000" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_01" pos="0.034887 0.011335 0.059868" quat="0.98500594 -0.01152136 0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_02" pos="0.029677 0.021561 0.059868" quat="0.94847361 -0.02275903 0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_03" pos="0.021561 0.029677 0.059868" quat="0.88858670 -0.03343630 0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_04" pos="0.011335 0.034887 0.059868" quat="0.80681984 -0.04329025 0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_05" pos="0.000000 0.036682 0.059868" quat="0.70518640 -0.05207826 0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_06" pos="-0.011335 0.034887 0.059868" quat="0.58618893 -0.05958392 0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_07" pos="-0.021561 0.029677 0.059868" quat="0.45275754 -0.06562243 0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_08" pos="-0.029677 0.021561 0.059868" quat="0.30817776 -0.07004510 0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_09" pos="-0.034887 0.011335 0.059868" quat="0.15600962 -0.07274302 0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_10" pos="-0.036682 0.000000 0.059868" quat="0.00000000 -0.07364977 0.00000000 0.99728417" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_11" pos="-0.034887 -0.011335 0.059868" quat="-0.15600962 -0.07274302 -0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_12" pos="-0.029677 -0.021561 0.059868" quat="-0.30817776 -0.07004510 -0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_13" pos="-0.021561 -0.029677 0.059868" quat="-0.45275754 -0.06562243 -0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_14" pos="-0.011335 -0.034887 0.059868" quat="-0.58618893 -0.05958392 -0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_15" pos="0.000000 -0.036682 0.059868" quat="-0.70518640 -0.05207826 -0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_16" pos="0.011335 -0.034887 0.059868" quat="-0.80681984 -0.04329025 -0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_17" pos="0.021561 -0.029677 0.059868" quat="-0.88858670 -0.03343630 -0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_18" pos="0.029677 -0.021561 0.059868" quat="-0.94847361 -0.02275903 -0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_1_wall_19" pos="0.034887 -0.011335 0.059868" quat="-0.98500594 -0.01152136 -0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+
+      <geom name="cup_1_bottom_collision" type="cylinder" pos="0 0 0.0015" size="0.0284 0.0015"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.6 0.005 0.0001"
+            solref="-5e5 -100" contype="1" conaffinity="1" density="0"/>
+      <geom name="cup_1_water_surface_collision" type="cylinder" pos="0 0 0.062" size="0.0365 0.0005"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.02 0.005 0.0001"
+            solref="-4e4 -2000" contype="1" conaffinity="1" density="0"/>
+    </body>
+    <body name="cup_2" pos="0.8724 0.0650 0">
+      <joint type="free" name="cup_2:joint"/>
+      <inertial pos="0 0 0.034" mass="0.212" diaginertia="1.4e-4 1.4e-4 1.5e-4"/>
+
+      <geom class="cup_visual" name="cup_2_visual" mesh="cup_visual" material="cup_plastic"/>
+      <geom class="cup_visual" name="cup_2_water_surface_visual" mesh="water_surface" material="water"/>
+
+      <geom class="cup_wall_collision" name="cup_2_wall_00" pos="0.036682 0.000000 0.059868" quat="0.99728417 0.00000000 0.07364977 0.00000000" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_01" pos="0.034887 0.011335 0.059868" quat="0.98500594 -0.01152136 0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_02" pos="0.029677 0.021561 0.059868" quat="0.94847361 -0.02275903 0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_03" pos="0.021561 0.029677 0.059868" quat="0.88858670 -0.03343630 0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_04" pos="0.011335 0.034887 0.059868" quat="0.80681984 -0.04329025 0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_05" pos="0.000000 0.036682 0.059868" quat="0.70518640 -0.05207826 0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_06" pos="-0.011335 0.034887 0.059868" quat="0.58618893 -0.05958392 0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_07" pos="-0.021561 0.029677 0.059868" quat="0.45275754 -0.06562243 0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_08" pos="-0.029677 0.021561 0.059868" quat="0.30817776 -0.07004510 0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_09" pos="-0.034887 0.011335 0.059868" quat="0.15600962 -0.07274302 0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_10" pos="-0.036682 0.000000 0.059868" quat="0.00000000 -0.07364977 0.00000000 0.99728417" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_11" pos="-0.034887 -0.011335 0.059868" quat="-0.15600962 -0.07274302 -0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_12" pos="-0.029677 -0.021561 0.059868" quat="-0.30817776 -0.07004510 -0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_13" pos="-0.021561 -0.029677 0.059868" quat="-0.45275754 -0.06562243 -0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_14" pos="-0.011335 -0.034887 0.059868" quat="-0.58618893 -0.05958392 -0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_15" pos="0.000000 -0.036682 0.059868" quat="-0.70518640 -0.05207826 -0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_16" pos="0.011335 -0.034887 0.059868" quat="-0.80681984 -0.04329025 -0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_17" pos="0.021561 -0.029677 0.059868" quat="-0.88858670 -0.03343630 -0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_18" pos="0.029677 -0.021561 0.059868" quat="-0.94847361 -0.02275903 -0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_2_wall_19" pos="0.034887 -0.011335 0.059868" quat="-0.98500594 -0.01152136 -0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+
+      <geom name="cup_2_bottom_collision" type="cylinder" pos="0 0 0.0015" size="0.0284 0.0015"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.6 0.005 0.0001"
+            solref="-5e5 -100" contype="1" conaffinity="1" density="0"/>
+      <geom name="cup_2_water_surface_collision" type="cylinder" pos="0 0 0.062" size="0.0365 0.0005"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.02 0.005 0.0001"
+            solref="-4e4 -2000" contype="1" conaffinity="1" density="0"/>
+    </body>
+    <body name="cup_3" pos="0.9550 -0.1300 0">
+      <joint type="free" name="cup_3:joint"/>
+      <inertial pos="0 0 0.034" mass="0.212" diaginertia="1.4e-4 1.4e-4 1.5e-4"/>
+
+      <geom class="cup_visual" name="cup_3_visual" mesh="cup_visual" material="cup_plastic"/>
+      <geom class="cup_visual" name="cup_3_water_surface_visual" mesh="water_surface" material="water"/>
+
+      <geom class="cup_wall_collision" name="cup_3_wall_00" pos="0.036682 0.000000 0.059868" quat="0.99728417 0.00000000 0.07364977 0.00000000" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_01" pos="0.034887 0.011335 0.059868" quat="0.98500594 -0.01152136 0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_02" pos="0.029677 0.021561 0.059868" quat="0.94847361 -0.02275903 0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_03" pos="0.021561 0.029677 0.059868" quat="0.88858670 -0.03343630 0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_04" pos="0.011335 0.034887 0.059868" quat="0.80681984 -0.04329025 0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_05" pos="0.000000 0.036682 0.059868" quat="0.70518640 -0.05207826 0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_06" pos="-0.011335 0.034887 0.059868" quat="0.58618893 -0.05958392 0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_07" pos="-0.021561 0.029677 0.059868" quat="0.45275754 -0.06562243 0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_08" pos="-0.029677 0.021561 0.059868" quat="0.30817776 -0.07004510 0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_09" pos="-0.034887 0.011335 0.059868" quat="0.15600962 -0.07274302 0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_10" pos="-0.036682 0.000000 0.059868" quat="0.00000000 -0.07364977 0.00000000 0.99728417" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_11" pos="-0.034887 -0.011335 0.059868" quat="-0.15600962 -0.07274302 -0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_12" pos="-0.029677 -0.021561 0.059868" quat="-0.30817776 -0.07004510 -0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_13" pos="-0.021561 -0.029677 0.059868" quat="-0.45275754 -0.06562243 -0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_14" pos="-0.011335 -0.034887 0.059868" quat="-0.58618893 -0.05958392 -0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_15" pos="0.000000 -0.036682 0.059868" quat="-0.70518640 -0.05207826 -0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_16" pos="0.011335 -0.034887 0.059868" quat="-0.80681984 -0.04329025 -0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_17" pos="0.021561 -0.029677 0.059868" quat="-0.88858670 -0.03343630 -0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_18" pos="0.029677 -0.021561 0.059868" quat="-0.94847361 -0.02275903 -0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_3_wall_19" pos="0.034887 -0.011335 0.059868" quat="-0.98500594 -0.01152136 -0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+
+      <geom name="cup_3_bottom_collision" type="cylinder" pos="0 0 0.0015" size="0.0284 0.0015"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.6 0.005 0.0001"
+            solref="-5e5 -100" contype="1" conaffinity="1" density="0"/>
+      <geom name="cup_3_water_surface_collision" type="cylinder" pos="0 0 0.062" size="0.0365 0.0005"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.02 0.005 0.0001"
+            solref="-4e4 -2000" contype="1" conaffinity="1" density="0"/>
+    </body>
+    <body name="cup_4" pos="0.9550 0.0000 0">
+      <joint type="free" name="cup_4:joint"/>
+      <inertial pos="0 0 0.034" mass="0.212" diaginertia="1.4e-4 1.4e-4 1.5e-4"/>
+
+      <geom class="cup_visual" name="cup_4_visual" mesh="cup_visual" material="cup_plastic"/>
+      <geom class="cup_visual" name="cup_4_water_surface_visual" mesh="water_surface" material="water"/>
+
+      <geom class="cup_wall_collision" name="cup_4_wall_00" pos="0.036682 0.000000 0.059868" quat="0.99728417 0.00000000 0.07364977 0.00000000" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_01" pos="0.034887 0.011335 0.059868" quat="0.98500594 -0.01152136 0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_02" pos="0.029677 0.021561 0.059868" quat="0.94847361 -0.02275903 0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_03" pos="0.021561 0.029677 0.059868" quat="0.88858670 -0.03343630 0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_04" pos="0.011335 0.034887 0.059868" quat="0.80681984 -0.04329025 0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_05" pos="0.000000 0.036682 0.059868" quat="0.70518640 -0.05207826 0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_06" pos="-0.011335 0.034887 0.059868" quat="0.58618893 -0.05958392 0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_07" pos="-0.021561 0.029677 0.059868" quat="0.45275754 -0.06562243 0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_08" pos="-0.029677 0.021561 0.059868" quat="0.30817776 -0.07004510 0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_09" pos="-0.034887 0.011335 0.059868" quat="0.15600962 -0.07274302 0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_10" pos="-0.036682 0.000000 0.059868" quat="0.00000000 -0.07364977 0.00000000 0.99728417" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_11" pos="-0.034887 -0.011335 0.059868" quat="-0.15600962 -0.07274302 -0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_12" pos="-0.029677 -0.021561 0.059868" quat="-0.30817776 -0.07004510 -0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_13" pos="-0.021561 -0.029677 0.059868" quat="-0.45275754 -0.06562243 -0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_14" pos="-0.011335 -0.034887 0.059868" quat="-0.58618893 -0.05958392 -0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_15" pos="0.000000 -0.036682 0.059868" quat="-0.70518640 -0.05207826 -0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_16" pos="0.011335 -0.034887 0.059868" quat="-0.80681984 -0.04329025 -0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_17" pos="0.021561 -0.029677 0.059868" quat="-0.88858670 -0.03343630 -0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_18" pos="0.029677 -0.021561 0.059868" quat="-0.94847361 -0.02275903 -0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_4_wall_19" pos="0.034887 -0.011335 0.059868" quat="-0.98500594 -0.01152136 -0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+
+      <geom name="cup_4_bottom_collision" type="cylinder" pos="0 0 0.0015" size="0.0284 0.0015"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.6 0.005 0.0001"
+            solref="-5e5 -100" contype="1" conaffinity="1" density="0"/>
+      <geom name="cup_4_water_surface_collision" type="cylinder" pos="0 0 0.062" size="0.0365 0.0005"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.02 0.005 0.0001"
+            solref="-4e4 -2000" contype="1" conaffinity="1" density="0"/>
+    </body>
+    <body name="cup_5" pos="0.9550 0.1300 0">
+      <joint type="free" name="cup_5:joint"/>
+      <inertial pos="0 0 0.034" mass="0.212" diaginertia="1.4e-4 1.4e-4 1.5e-4"/>
+
+      <geom class="cup_visual" name="cup_5_visual" mesh="cup_visual" material="cup_plastic"/>
+      <geom class="cup_visual" name="cup_5_water_surface_visual" mesh="water_surface" material="water"/>
+
+      <geom class="cup_wall_collision" name="cup_5_wall_00" pos="0.036682 0.000000 0.059868" quat="0.99728417 0.00000000 0.07364977 0.00000000" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_01" pos="0.034887 0.011335 0.059868" quat="0.98500594 -0.01152136 0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_02" pos="0.029677 0.021561 0.059868" quat="0.94847361 -0.02275903 0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_03" pos="0.021561 0.029677 0.059868" quat="0.88858670 -0.03343630 0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_04" pos="0.011335 0.034887 0.059868" quat="0.80681984 -0.04329025 0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_05" pos="0.000000 0.036682 0.059868" quat="0.70518640 -0.05207826 0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_06" pos="-0.011335 0.034887 0.059868" quat="0.58618893 -0.05958392 0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_07" pos="-0.021561 0.029677 0.059868" quat="0.45275754 -0.06562243 0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_08" pos="-0.029677 0.021561 0.059868" quat="0.30817776 -0.07004510 0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_09" pos="-0.034887 0.011335 0.059868" quat="0.15600962 -0.07274302 0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_10" pos="-0.036682 0.000000 0.059868" quat="0.00000000 -0.07364977 0.00000000 0.99728417" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_11" pos="-0.034887 -0.011335 0.059868" quat="-0.15600962 -0.07274302 -0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_12" pos="-0.029677 -0.021561 0.059868" quat="-0.30817776 -0.07004510 -0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_13" pos="-0.021561 -0.029677 0.059868" quat="-0.45275754 -0.06562243 -0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_14" pos="-0.011335 -0.034887 0.059868" quat="-0.58618893 -0.05958392 -0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_15" pos="0.000000 -0.036682 0.059868" quat="-0.70518640 -0.05207826 -0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_16" pos="0.011335 -0.034887 0.059868" quat="-0.80681984 -0.04329025 -0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_17" pos="0.021561 -0.029677 0.059868" quat="-0.88858670 -0.03343630 -0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_18" pos="0.029677 -0.021561 0.059868" quat="-0.94847361 -0.02275903 -0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_5_wall_19" pos="0.034887 -0.011335 0.059868" quat="-0.98500594 -0.01152136 -0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+
+      <geom name="cup_5_bottom_collision" type="cylinder" pos="0 0 0.0015" size="0.0284 0.0015"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.6 0.005 0.0001"
+            solref="-5e5 -100" contype="1" conaffinity="1" density="0"/>
+      <geom name="cup_5_water_surface_collision" type="cylinder" pos="0 0 0.062" size="0.0365 0.0005"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.02 0.005 0.0001"
+            solref="-4e4 -2000" contype="1" conaffinity="1" density="0"/>
+    </body>
+    <body name="cup_6" pos="1.0509 -0.1950 0">
+      <joint type="free" name="cup_6:joint"/>
+      <inertial pos="0 0 0.034" mass="0.212" diaginertia="1.4e-4 1.4e-4 1.5e-4"/>
+
+      <geom class="cup_visual" name="cup_6_visual" mesh="cup_visual" material="cup_plastic"/>
+      <geom class="cup_visual" name="cup_6_water_surface_visual" mesh="water_surface" material="water"/>
+
+      <geom class="cup_wall_collision" name="cup_6_wall_00" pos="0.036682 0.000000 0.059868" quat="0.99728417 0.00000000 0.07364977 0.00000000" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_01" pos="0.034887 0.011335 0.059868" quat="0.98500594 -0.01152136 0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_02" pos="0.029677 0.021561 0.059868" quat="0.94847361 -0.02275903 0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_03" pos="0.021561 0.029677 0.059868" quat="0.88858670 -0.03343630 0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_04" pos="0.011335 0.034887 0.059868" quat="0.80681984 -0.04329025 0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_05" pos="0.000000 0.036682 0.059868" quat="0.70518640 -0.05207826 0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_06" pos="-0.011335 0.034887 0.059868" quat="0.58618893 -0.05958392 0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_07" pos="-0.021561 0.029677 0.059868" quat="0.45275754 -0.06562243 0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_08" pos="-0.029677 0.021561 0.059868" quat="0.30817776 -0.07004510 0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_09" pos="-0.034887 0.011335 0.059868" quat="0.15600962 -0.07274302 0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_10" pos="-0.036682 0.000000 0.059868" quat="0.00000000 -0.07364977 0.00000000 0.99728417" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_11" pos="-0.034887 -0.011335 0.059868" quat="-0.15600962 -0.07274302 -0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_12" pos="-0.029677 -0.021561 0.059868" quat="-0.30817776 -0.07004510 -0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_13" pos="-0.021561 -0.029677 0.059868" quat="-0.45275754 -0.06562243 -0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_14" pos="-0.011335 -0.034887 0.059868" quat="-0.58618893 -0.05958392 -0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_15" pos="0.000000 -0.036682 0.059868" quat="-0.70518640 -0.05207826 -0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_16" pos="0.011335 -0.034887 0.059868" quat="-0.80681984 -0.04329025 -0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_17" pos="0.021561 -0.029677 0.059868" quat="-0.88858670 -0.03343630 -0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_18" pos="0.029677 -0.021561 0.059868" quat="-0.94847361 -0.02275903 -0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_6_wall_19" pos="0.034887 -0.011335 0.059868" quat="-0.98500594 -0.01152136 -0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+
+      <geom name="cup_6_bottom_collision" type="cylinder" pos="0 0 0.0015" size="0.0284 0.0015"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.6 0.005 0.0001"
+            solref="-5e5 -100" contype="1" conaffinity="1" density="0"/>
+      <geom name="cup_6_water_surface_collision" type="cylinder" pos="0 0 0.062" size="0.0365 0.0005"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.02 0.005 0.0001"
+            solref="-4e4 -2000" contype="1" conaffinity="1" density="0"/>
+    </body>
+    <body name="cup_7" pos="1.0509 -0.0650 0">
+      <joint type="free" name="cup_7:joint"/>
+      <inertial pos="0 0 0.034" mass="0.212" diaginertia="1.4e-4 1.4e-4 1.5e-4"/>
+
+      <geom class="cup_visual" name="cup_7_visual" mesh="cup_visual" material="cup_plastic"/>
+      <geom class="cup_visual" name="cup_7_water_surface_visual" mesh="water_surface" material="water"/>
+
+      <geom class="cup_wall_collision" name="cup_7_wall_00" pos="0.036682 0.000000 0.059868" quat="0.99728417 0.00000000 0.07364977 0.00000000" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_01" pos="0.034887 0.011335 0.059868" quat="0.98500594 -0.01152136 0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_02" pos="0.029677 0.021561 0.059868" quat="0.94847361 -0.02275903 0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_03" pos="0.021561 0.029677 0.059868" quat="0.88858670 -0.03343630 0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_04" pos="0.011335 0.034887 0.059868" quat="0.80681984 -0.04329025 0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_05" pos="0.000000 0.036682 0.059868" quat="0.70518640 -0.05207826 0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_06" pos="-0.011335 0.034887 0.059868" quat="0.58618893 -0.05958392 0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_07" pos="-0.021561 0.029677 0.059868" quat="0.45275754 -0.06562243 0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_08" pos="-0.029677 0.021561 0.059868" quat="0.30817776 -0.07004510 0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_09" pos="-0.034887 0.011335 0.059868" quat="0.15600962 -0.07274302 0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_10" pos="-0.036682 0.000000 0.059868" quat="0.00000000 -0.07364977 0.00000000 0.99728417" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_11" pos="-0.034887 -0.011335 0.059868" quat="-0.15600962 -0.07274302 -0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_12" pos="-0.029677 -0.021561 0.059868" quat="-0.30817776 -0.07004510 -0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_13" pos="-0.021561 -0.029677 0.059868" quat="-0.45275754 -0.06562243 -0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_14" pos="-0.011335 -0.034887 0.059868" quat="-0.58618893 -0.05958392 -0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_15" pos="0.000000 -0.036682 0.059868" quat="-0.70518640 -0.05207826 -0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_16" pos="0.011335 -0.034887 0.059868" quat="-0.80681984 -0.04329025 -0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_17" pos="0.021561 -0.029677 0.059868" quat="-0.88858670 -0.03343630 -0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_18" pos="0.029677 -0.021561 0.059868" quat="-0.94847361 -0.02275903 -0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_7_wall_19" pos="0.034887 -0.011335 0.059868" quat="-0.98500594 -0.01152136 -0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+
+      <geom name="cup_7_bottom_collision" type="cylinder" pos="0 0 0.0015" size="0.0284 0.0015"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.6 0.005 0.0001"
+            solref="-5e5 -100" contype="1" conaffinity="1" density="0"/>
+      <geom name="cup_7_water_surface_collision" type="cylinder" pos="0 0 0.062" size="0.0365 0.0005"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.02 0.005 0.0001"
+            solref="-4e4 -2000" contype="1" conaffinity="1" density="0"/>
+    </body>
+    <body name="cup_8" pos="1.0509 0.0650 0">
+      <joint type="free" name="cup_8:joint"/>
+      <inertial pos="0 0 0.034" mass="0.212" diaginertia="1.4e-4 1.4e-4 1.5e-4"/>
+
+      <geom class="cup_visual" name="cup_8_visual" mesh="cup_visual" material="cup_plastic"/>
+      <geom class="cup_visual" name="cup_8_water_surface_visual" mesh="water_surface" material="water"/>
+
+      <geom class="cup_wall_collision" name="cup_8_wall_00" pos="0.036682 0.000000 0.059868" quat="0.99728417 0.00000000 0.07364977 0.00000000" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_01" pos="0.034887 0.011335 0.059868" quat="0.98500594 -0.01152136 0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_02" pos="0.029677 0.021561 0.059868" quat="0.94847361 -0.02275903 0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_03" pos="0.021561 0.029677 0.059868" quat="0.88858670 -0.03343630 0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_04" pos="0.011335 0.034887 0.059868" quat="0.80681984 -0.04329025 0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_05" pos="0.000000 0.036682 0.059868" quat="0.70518640 -0.05207826 0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_06" pos="-0.011335 0.034887 0.059868" quat="0.58618893 -0.05958392 0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_07" pos="-0.021561 0.029677 0.059868" quat="0.45275754 -0.06562243 0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_08" pos="-0.029677 0.021561 0.059868" quat="0.30817776 -0.07004510 0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_09" pos="-0.034887 0.011335 0.059868" quat="0.15600962 -0.07274302 0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_10" pos="-0.036682 0.000000 0.059868" quat="0.00000000 -0.07364977 0.00000000 0.99728417" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_11" pos="-0.034887 -0.011335 0.059868" quat="-0.15600962 -0.07274302 -0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_12" pos="-0.029677 -0.021561 0.059868" quat="-0.30817776 -0.07004510 -0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_13" pos="-0.021561 -0.029677 0.059868" quat="-0.45275754 -0.06562243 -0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_14" pos="-0.011335 -0.034887 0.059868" quat="-0.58618893 -0.05958392 -0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_15" pos="0.000000 -0.036682 0.059868" quat="-0.70518640 -0.05207826 -0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_16" pos="0.011335 -0.034887 0.059868" quat="-0.80681984 -0.04329025 -0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_17" pos="0.021561 -0.029677 0.059868" quat="-0.88858670 -0.03343630 -0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_18" pos="0.029677 -0.021561 0.059868" quat="-0.94847361 -0.02275903 -0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_8_wall_19" pos="0.034887 -0.011335 0.059868" quat="-0.98500594 -0.01152136 -0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+
+      <geom name="cup_8_bottom_collision" type="cylinder" pos="0 0 0.0015" size="0.0284 0.0015"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.6 0.005 0.0001"
+            solref="-5e5 -100" contype="1" conaffinity="1" density="0"/>
+      <geom name="cup_8_water_surface_collision" type="cylinder" pos="0 0 0.062" size="0.0365 0.0005"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.02 0.005 0.0001"
+            solref="-4e4 -2000" contype="1" conaffinity="1" density="0"/>
+    </body>
+    <body name="cup_9" pos="1.0509 0.1950 0">
+      <joint type="free" name="cup_9:joint"/>
+      <inertial pos="0 0 0.034" mass="0.212" diaginertia="1.4e-4 1.4e-4 1.5e-4"/>
+
+      <geom class="cup_visual" name="cup_9_visual" mesh="cup_visual" material="cup_plastic"/>
+      <geom class="cup_visual" name="cup_9_water_surface_visual" mesh="water_surface" material="water"/>
+
+      <geom class="cup_wall_collision" name="cup_9_wall_00" pos="0.036682 0.000000 0.059868" quat="0.99728417 0.00000000 0.07364977 0.00000000" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_01" pos="0.034887 0.011335 0.059868" quat="0.98500594 -0.01152136 0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_02" pos="0.029677 0.021561 0.059868" quat="0.94847361 -0.02275903 0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_03" pos="0.021561 0.029677 0.059868" quat="0.88858670 -0.03343630 0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_04" pos="0.011335 0.034887 0.059868" quat="0.80681984 -0.04329025 0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_05" pos="0.000000 0.036682 0.059868" quat="0.70518640 -0.05207826 0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_06" pos="-0.011335 0.034887 0.059868" quat="0.58618893 -0.05958392 0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_07" pos="-0.021561 0.029677 0.059868" quat="0.45275754 -0.06562243 0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_08" pos="-0.029677 0.021561 0.059868" quat="0.30817776 -0.07004510 0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_09" pos="-0.034887 0.011335 0.059868" quat="0.15600962 -0.07274302 0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_10" pos="-0.036682 0.000000 0.059868" quat="0.00000000 -0.07364977 0.00000000 0.99728417" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_11" pos="-0.034887 -0.011335 0.059868" quat="-0.15600962 -0.07274302 -0.01152136 0.98500594" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_12" pos="-0.029677 -0.021561 0.059868" quat="-0.30817776 -0.07004510 -0.02275903 0.94847361" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_13" pos="-0.021561 -0.029677 0.059868" quat="-0.45275754 -0.06562243 -0.03343630 0.88858670" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_14" pos="-0.011335 -0.034887 0.059868" quat="-0.58618893 -0.05958392 -0.04329025 0.80681984" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_15" pos="0.000000 -0.036682 0.059868" quat="-0.70518640 -0.05207826 -0.05207826 0.70518640" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_16" pos="0.011335 -0.034887 0.059868" quat="-0.80681984 -0.04329025 -0.05958392 0.58618893" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_17" pos="0.021561 -0.029677 0.059868" quat="-0.88858670 -0.03343630 -0.06562243 0.45275754" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_18" pos="0.029677 -0.021561 0.059868" quat="-0.94847361 -0.02275903 -0.07004510 0.30817776" size="0.00080 0.00850 0.058383"/>
+      <geom class="cup_wall_collision" name="cup_9_wall_19" pos="0.034887 -0.011335 0.059868" quat="-0.98500594 -0.01152136 -0.07274302 0.15600962" size="0.00080 0.00850 0.058383"/>
+
+      <geom name="cup_9_bottom_collision" type="cylinder" pos="0 0 0.0015" size="0.0284 0.0015"
+            group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.6 0.005 0.0001"
+            solref="-5e5 -100" contype="1" conaffinity="1" density="0"/>
+      <geom name="cup_9_water_surface_collision" type="cylinder" pos="0 0 0.062" size="0.0365 0.0005"
             group="3" rgba="0.5 0.5 0.5 0" condim="4" friction="0.02 0.005 0.0001"
             solref="-4e4 -2000" contype="1" conaffinity="1" density="0"/>
     </body>
@@ -134,8 +450,8 @@
       </body>
     </body>
 
-    <!-- Close-up of the cup from the far side of the table, high enough to see the water surface. -->
-    <camera name="cup" mode="fixed" pos="1.08 0.24 0.44"
-            xyaxes="-0.800000 0.600000 0.000000 -0.463525 -0.618033 0.634965" fovy="40"/>
+    <!-- Close-up of the ten-cup rack from the far side of the table. -->
+    <camera name="cup" mode="fixed" pos="1.62 0.38 0.68"
+            xyaxes="-0.482406 0.875948 0.000000 -0.547108 -0.301306 0.780953" fovy="45"/>
   </worldbody>
 </mujoco>

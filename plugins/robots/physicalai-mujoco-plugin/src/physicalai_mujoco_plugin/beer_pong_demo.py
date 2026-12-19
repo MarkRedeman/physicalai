@@ -1,11 +1,14 @@
 # Copyright (C) 2026 Intel Corporation
 # SPDX-License-Identifier: Apache-2.0
 
-"""Scripted pick-and-throw demonstrator for the beer-pong scene.
+"""Scripted pick-and-throw demonstrator for the ten-cup beer-pong game.
 
-The demonstrator picks the ball from its randomized table position, carries it to a fixed wind-up
-pose, swings the reBot B601-RS through a release pose and opens the parallel gripper. Model-unit
-targets are six joint angles in radians and one per-finger opening in metres.
+Each game throws balls until all ten cups are gone: it picks the ball from a random table spot,
+swings the reBot B601-RS through a release pose and opens the parallel gripper toward the nearest
+remaining cup. A scored cup is parked by the task; the arm returns home, a new ball is placed
+and the next cup is targeted. After the last cup the game is complete and the normal scene reset
+puts all ten cups back. The swing, yaw and release choices are calibrated for the B601's MIT
+position servos at 50 Hz.
 """
 
 # MuJoCo model/data attributes are supplied by the C extension at runtime.
@@ -31,13 +34,25 @@ GRIP_OPEN = 0.050
 GRIP_BALL = 0.019
 """Per-finger opening on the 40 mm ball: a 2 mm total squeeze, enough to hold without wedging it out."""
 
-# End poses found in the B601 workspace. Both keep the wrist pointing roughly forward.
+# End poses of the base swing before its aim yaw is added to joint 1. Both keep the wrist forward.
 WINDUP_Q = np.array([-0.54, -0.92, -0.85, 1.17, -0.34, 0.88], dtype=np.float64)
 FOLLOW_Q = np.array([0.09, -1.58, -1.72, -0.13, 0.32, 1.50], dtype=np.float64)
 
-SWING_TIME_S = 0.50
-RELEASE_TIME_S = 0.36
-"""Time from the start of the swing at which the gripper is commanded open."""
+RETURN_TIME_S = 1.50
+"""Arm return home between throws."""
+MAX_THROWS = 40
+"""Ball placements in one game before the scripted demonstrator gives up on a stuck rack."""
+
+# (swing duration, release time, landing radius, landing angle at zero aim yaw), in s, s, m and rad.
+# Measured in the composed scene at 50 Hz for the base swing above. The selected options descend
+# steeply enough to fall through a cup's taper instead of hitting its far inner wall. Adding yaw
+# to joint 1 rotates the landing angle by yaw and leaves the radius unchanged.
+RELEASE_OPTIONS = (
+    (0.62, 0.44, 0.7810, 0.0356),
+    (0.54, 0.38, 0.8648, 0.0075),
+    (0.48, 0.34, 0.9429, -0.0082),
+    (0.42, 0.30, 1.0429, -0.0324),
+)
 
 SETTLE_TIME_S = 0.40
 APPROACH_TIME_S = 0.90
@@ -61,6 +76,7 @@ Phase = Literal[
     "windup",
     "swing",
     "follow",
+    "return",
     "done",
 ]
 
@@ -169,7 +185,7 @@ class _Plan:
 
 
 class BeerPongDemonstrator:
-    """Pick a randomly placed ball and throw it into the cup, one control tick at a time."""
+    """Pick and throw repeatedly until all ten cups are gone."""
 
     def __init__(
         self,
@@ -192,6 +208,13 @@ class BeerPongDemonstrator:
         self._phase_t = 0.0
         self._plan: _Plan | None = None
         self._home = np.asarray(self.arm.home, dtype=np.float64).copy()
+        self._windup_q = WINDUP_Q.copy()
+        self._follow_q = FOLLOW_Q.copy()
+        self._swing_time = 0.50
+        self._release_time = 0.36
+        self._target_cup: str | None = None
+        self._score_before = 0
+        self._throws = 0
         self._start = np.concatenate([self._home, [GRIP_OPEN]])
         self._end = self._start.copy()
         self._duration = 1.0
@@ -219,13 +242,20 @@ class BeerPongDemonstrator:
     # ------------------------------------------------------------------
 
     def reset(self) -> None:
-        """Forget the current episode; the next task reset starts a new one."""
+        """Forget the current game; the next task reset starts a new one."""
         self.phase = "idle"
         self.outcome = None
         self.failure = None
         self._episode_seen = -1
         self._phase_t = 0.0
         self._plan = None
+        self._windup_q = WINDUP_Q.copy()
+        self._follow_q = FOLLOW_Q.copy()
+        self._swing_time = 0.50
+        self._release_time = 0.36
+        self._target_cup = None
+        self._score_before = 0
+        self._throws = 0
         self._start = np.concatenate([self._home, [GRIP_OPEN]])
         self._end = self._start.copy()
         self._hold_target = self._start.copy()
@@ -249,6 +279,10 @@ class BeerPongDemonstrator:
             "outcome": self.outcome,
             "failure": self.failure,
             "target": [float(v) for v in self._target],
+            "score": self.task.score,
+            "cups_remaining": len(self.task.active_cups),
+            "throws": self._throws,
+            "target_cup": self._target_cup,
         }
 
     # ------------------------------------------------------------------
@@ -282,6 +316,9 @@ class BeerPongDemonstrator:
         self.failure = None
         self._phase_t = 0.0
         self._plan = None
+        self._target_cup = None
+        self._score_before = self.task.score
+        self._throws = 0
         self._reset_requested = False
 
     def _target_for_now(self) -> np.ndarray:
@@ -289,9 +326,9 @@ class BeerPongDemonstrator:
         if phase in {"idle", "settle"}:
             return np.concatenate([self._home, [GRIP_OPEN]])
         if phase == "swing":
-            u = _min_jerk(self._phase_t / SWING_TIME_S)
-            q = (1.0 - u) * WINDUP_Q + u * FOLLOW_Q
-            grip = GRIP_OPEN if self._phase_t >= RELEASE_TIME_S - 1e-9 else GRIP_BALL
+            u = _min_jerk(self._phase_t / self._swing_time)
+            q = (1.0 - u) * self._windup_q + u * self._follow_q
+            grip = GRIP_OPEN if self._phase_t >= self._release_time - 1e-9 else GRIP_BALL
             return np.concatenate([q, [grip]])
         if phase in {"follow", "done"}:
             return self._hold_target.copy()
@@ -302,7 +339,7 @@ class BeerPongDemonstrator:
         phase = self.phase
         if phase == "settle":
             if self._phase_t >= SETTLE_TIME_S:
-                self._plan_and_approach()
+                self._plan_and_approach(data)
         elif phase == "approach":
             if self._phase_t >= APPROACH_TIME_S:
                 self._start_move(
@@ -322,7 +359,7 @@ class BeerPongDemonstrator:
         elif phase == "lift":
             if self._phase_t >= LIFT_TIME_S:
                 if self._ball_held():
-                    self._start_move("windup", self._plan.q_lift, WINDUP_Q, GRIP_BALL, GRIP_BALL, WINDUP_TIME_S)
+                    self._start_move("windup", self._plan.q_lift, self._windup_q, GRIP_BALL, GRIP_BALL, WINDUP_TIME_S)
                 else:
                     self._fail("grasp_lost")
         elif phase == "windup":
@@ -335,22 +372,42 @@ class BeerPongDemonstrator:
                     self.phase = "swing"
                     self._phase_t = 0.0
         elif phase == "swing":
-            if self._phase_t >= SWING_TIME_S:
+            if self._phase_t >= self._swing_time:
                 self.phase = "follow"
                 self._phase_t = 0.0
-                self._hold_target = np.concatenate([FOLLOW_Q, [GRIP_OPEN]])
+                self._hold_target = np.concatenate([self._follow_q, [GRIP_OPEN]])
         elif phase == "follow":
             if self._phase_t >= FOLLOW_TIME_S:
-                state = self._last_state
-                self.outcome = "success" if state is not None and state.success else "miss"
-                self._hold_target = np.concatenate([FOLLOW_Q, [GRIP_OPEN]])
-                self.phase = "done"
+                self.task.evaluate(self.model, data)
+                self._hold_target = np.concatenate([self._follow_q, [GRIP_OPEN]])
+                if self.task.game_complete:
+                    self.outcome = "success"
+                    self.phase = "done"
+                    self._phase_t = 0.0
+                    logger.info("Beer pong: all {} cups cleared in {} throws", len(self.task.active_cups) + self.task.score, self._throws)
+                elif self._throws >= MAX_THROWS:
+                    self._fail("too_many_throws")
+                else:
+                    self.task.park_ball(self.model, data)
+                    self._start_move("return", self._follow_q, self._home, GRIP_OPEN, GRIP_OPEN, RETURN_TIME_S)
+        elif phase == "return":
+            if self._phase_t >= RETURN_TIME_S:
+                self.task.reset_ball(self.model, data)
+                self._plan = None
+                self.phase = "settle"
                 self._phase_t = 0.0
         elif phase == "done":
             if self.reset_on_failure and self.outcome != "success" and self._phase_t >= RESET_DELAY_S:
                 self._reset_requested = True
 
-    def _plan_and_approach(self) -> None:
+    def _plan_and_approach(self, data: object) -> None:
+        target = self._choose_target(data)
+        if target is None:
+            self._fail("no_cups")
+            return
+        self._target_cup, self._windup_q, self._follow_q, self._swing_time, self._release_time = target
+        self._score_before = self.task.score
+        self._throws += 1
         ball_xy = (float(self._ball_position[0]), float(self._ball_position[1]))
         result = self.ik.grasp_pose(self._home, ball_xy)
         if result is None:
@@ -359,6 +416,28 @@ class BeerPongDemonstrator:
         q_pre, q_grasp, q_lift, yaw = result
         self._plan = _Plan(q_pre, q_grasp, q_lift, yaw)
         self._start_move("approach", self._home, q_pre, GRIP_OPEN, GRIP_OPEN, APPROACH_TIME_S)
+
+    def _choose_target(
+        self, data: object
+    ) -> tuple[str, np.ndarray, np.ndarray, float, float] | None:
+        """Aim the base swing at the nearest remaining cup and return its rotated poses and timing."""
+        choices: list[tuple[float, int, str, float, float]] = []
+        for index, name in enumerate(self.task.active_cups):
+            body = int(self.model.body(name).id)  # type: ignore[attr-defined]
+            x, y = float(data.xpos[body][0]), float(data.xpos[body][1])  # type: ignore[attr-defined]
+            choices.append((float(np.hypot(x, y)), index, name, x, y))
+        if not choices:
+            return None
+        radius, _, name, x, y = min(choices)
+        swing_time, release_time, option_radius, option_angle = min(
+            RELEASE_OPTIONS, key=lambda option: abs(option[2] - radius)
+        )
+        yaw = float(np.arctan2(y, x) - option_angle)
+        windup = WINDUP_Q.copy()
+        follow = FOLLOW_Q.copy()
+        windup[0] += yaw
+        follow[0] += yaw
+        return name, windup, follow, swing_time, release_time
 
     def _start_move(
         self,
