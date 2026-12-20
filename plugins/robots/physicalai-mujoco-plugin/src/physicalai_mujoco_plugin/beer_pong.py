@@ -60,6 +60,21 @@ CUP_FALLEN_MIN_Z = -0.005
 
 _CUP_UPRIGHT_MIN_COS = float(np.cos(np.radians(CUP_FALLEN_TILT_DEG)))
 
+BALL_AIRBORNE_Z = BALL_RADIUS + 0.03
+"""Ball-centre height (m) above which a throw counts as airborne, so its later table bounces count."""
+
+BALL_BOUNCE_MAX_Z = BALL_RADIUS + 0.07
+"""Highest ball-centre height (m) above the tabletop at which a table bounce is counted."""
+
+BALL_BOUNCE_MIN_SPEED = 0.2
+"""Minimum vertical speed (m/s) before and after a table bounce for it to count as a bounce."""
+
+BEER_PONG_INSTRUCTION = "Throw the ball into a cup."
+"""Studio task instruction for the direct-shot beer-pong scenes."""
+
+BEER_PONG_BOUNCE_INSTRUCTION = "Throw the ball into a cup after one bounce."
+"""Studio task instruction for the one-bounce beer-pong scene."""
+
 PRACTICE_CUP_LAYOUT = (
     (0.7910, 0.0000),
     (0.8724, -0.0650),
@@ -124,6 +139,8 @@ class RackLayout:
     cup_layout: tuple[tuple[float, float], ...]
     release_options: tuple[tuple[float, float, float, float], ...]
     """``(swing time, release time, landing radius, landing angle)`` options, one per row."""
+    bounce: bool = False
+    """Whether a throw must bounce once on the table before entering a cup."""
 
 
 PRACTICE_RACK = RackLayout(
@@ -152,8 +169,22 @@ LARGE_RACK = RackLayout(
 )
 """The 1.70 m table, reaching 1.50 m along x, with a rack at the far end of the reliable range."""
 
-RACK_LAYOUTS = {layout.name: layout for layout in (PRACTICE_RACK, LARGE_RACK)}
-"""Table and rack presets by name (``practice`` or ``large``)."""
+BOUNCE_RACK = RackLayout(
+    name="bounce",
+    table_end_x=PRACTICE_RACK.table_end_x,
+    cup_layout=PRACTICE_CUP_LAYOUT,
+    release_options=(
+        (1.05, 0.550, 0.7810, -0.0961),
+        (0.85, 0.595, 0.8648, 0.1616),
+        (0.75, 0.525, 0.9429, 0.1887),
+        (0.70, 0.455, 1.0429, 0.0363),
+    ),
+    bounce=True,
+)
+"""The 1.45 m practice table with calibrated one-bounce throws: the ball rebounds once off the table into a cup."""
+
+RACK_LAYOUTS = {layout.name: layout for layout in (PRACTICE_RACK, LARGE_RACK, BOUNCE_RACK)}
+"""Table and rack presets by name (``practice``, ``large`` or ``bounce``)."""
 
 VARIABLE_RACK_LAYOUT = "variable"
 """Rack layout name for the scene that randomizes the table length on every full reset."""
@@ -290,6 +321,7 @@ class BeerPongState:
     ball_speed: float
     active_cups: tuple[str, ...] = ()
     ball_in_cup_xy: tuple[float, float] | None = None
+    ball_bounces: int = 0
 
     def as_dict(self) -> dict[str, object]:
         """Return the state for JSON."""
@@ -307,6 +339,7 @@ class BeerPongState:
             "ball_speed": self.ball_speed,
             "active_cups": list(self.active_cups),
             "ball_in_cup_xy": list(self.ball_in_cup_xy) if self.ball_in_cup_xy is not None else None,
+            "ball_bounces": self.ball_bounces,
         }
 
 
@@ -490,6 +523,9 @@ class BeerPongTask:
         """Fallen cups put back upright during the current rack."""
         self.spawn_position: tuple[float, float] | None = None
         """Where the current ball was placed, in world metres."""
+        self._ball_bounces = 0
+        self._previous_ball_vz = 0.0
+        self._ball_airborne = False
         self._state: BeerPongState | None = None
 
     @property
@@ -511,6 +547,16 @@ class BeerPongTask:
     def release_options(self) -> tuple[tuple[float, float, float, float], ...]:
         """The calibrated throw options for this task's rack preset."""
         return self._rack.release_options
+
+    @property
+    def bounce_required(self) -> bool:
+        """Whether a throw must bounce exactly once on the table before entering a cup."""
+        return self._rack.bounce
+
+    @property
+    def instruction(self) -> str:
+        """The Studio task instruction for this rack's throw rule."""
+        return BEER_PONG_BOUNCE_INSTRUCTION if self.bounce_required else BEER_PONG_INSTRUCTION
 
     def set_table_variant(self, variant: str | None) -> None:
         """Force later rack resets to *variant*, or ``None`` to choose one at random."""
@@ -633,6 +679,9 @@ class BeerPongTask:
         self.restored_cups = 0
         self.score = 0
         self.throws = 0
+        self._ball_bounces = 0
+        self._previous_ball_vz = 0.0
+        self._ball_airborne = False
         self._state = None
         mujoco.mj_forward(model, data)
         self._place_ball(model, data)
@@ -668,6 +717,9 @@ class BeerPongTask:
         _set_free_pose(model, data, BALL_JOINT, (x, y, BALL_RADIUS + BALL_DROP))
         self.spawn_position = (x, y)
         self.throws += 1
+        self._ball_bounces = 0
+        self._previous_ball_vz = 0.0
+        self._ball_airborne = False
 
     def park_ball(self, model: object, data: object) -> None:
         """Move the current ball off the table while the arm returns between throws."""
@@ -676,6 +728,9 @@ class BeerPongTask:
         self._entered = dict.fromkeys(self._active, False)
         self._pending_cup = None
         self._pending_since = None
+        self._ball_bounces = 0
+        self._previous_ball_vz = 0.0
+        self._ball_airborne = False
 
     def evaluate(self, model: object, data: object) -> BeerPongState:
         """Update entry history, remove a scored cup and return the current state."""
@@ -686,6 +741,17 @@ class BeerPongTask:
         ball_position = np.asarray(data.xpos[ball_body], dtype=np.float64).copy()
         speed = float(np.linalg.norm(data.qvel[dof : dof + 3]))
         spin = float(np.linalg.norm(data.qvel[dof + 3 : dof + 6]))
+        ball_vz = float(data.qvel[dof + 2])
+        if float(ball_position[2]) > BALL_AIRBORNE_Z:
+            self._ball_airborne = True
+        if (
+            self._ball_airborne
+            and self._previous_ball_vz <= -BALL_BOUNCE_MIN_SPEED
+            and ball_vz >= BALL_BOUNCE_MIN_SPEED
+            and float(ball_position[2]) <= BALL_BOUNCE_MAX_Z
+        ):
+            self._ball_bounces += 1
+        self._previous_ball_vz = ball_vz
         resting = (
             speed <= SETTLE_SPEED
             and spin <= SETTLE_SPIN
@@ -704,7 +770,9 @@ class BeerPongTask:
                 fraction = (float(previous[2]) - CUP_HEIGHT) / span if span > 1e-12 else 1.0
                 crossing = previous + fraction * (local - previous)
                 radius = float(np.hypot(crossing[0], crossing[1]))
-                if radius <= CUP_INNER_TOP_RADIUS - BALL_RADIUS + RIM_TOLERANCE:
+                if radius <= CUP_INNER_TOP_RADIUS - BALL_RADIUS + RIM_TOLERANCE and (
+                    not self._rack.bounce or self._ball_bounces == 1
+                ):
                     self._entered[name] = True
             self._previous_local[name] = local
             entered_any = entered_any or self._entered.get(name, False)
@@ -727,6 +795,7 @@ class BeerPongTask:
                 self._pending_since = None
 
         if removed_this_tick is not None:
+            scoring_bounces = self._ball_bounces
             self.last_scored_cup = removed_this_tick
             self.score += 1
             self._active.remove(removed_this_tick)
@@ -755,6 +824,7 @@ class BeerPongTask:
                 ball_speed=0.0,
                 active_cups=tuple(self._active),
                 ball_in_cup_xy=None,
+                ball_bounces=scoring_bounces,
             )
             self._state = state
             return state
@@ -782,6 +852,7 @@ class BeerPongTask:
             ball_speed=speed,
             active_cups=tuple(self._active),
             ball_in_cup_xy=ball_local_xy,
+            ball_bounces=self._ball_bounces,
         )
         self._state = state
         return state
@@ -816,6 +887,9 @@ class BeerPongTask:
             "cups_remaining": len(self._active),
             "game_complete": self.game_complete,
             "restored_cups": self.restored_cups,
+            "bounce_required": self.bounce_required,
+            "ball_bounces": self._ball_bounces,
+            "instruction": self.instruction,
             "state": state.as_dict() if state is not None else None,
         }
 
@@ -907,13 +981,19 @@ class BeerPongEpisode:
 
 
 __all__ = [
+    "BALL_AIRBORNE_Z",
     "BALL_BODY",
+    "BALL_BOUNCE_MAX_Z",
+    "BALL_BOUNCE_MIN_SPEED",
     "BALL_DIAMETER",
     "BALL_JOINT",
     "BALL_PARKED_POSITION",
     "BALL_RADIUS",
     "BALL_SPAWN_X",
     "BALL_SPAWN_Y",
+    "BEER_PONG_BOUNCE_INSTRUCTION",
+    "BEER_PONG_INSTRUCTION",
+    "BOUNCE_RACK",
     "CUP_BASE_RADIUS",
     "CUP_BODIES",
     "CUP_COUNT",

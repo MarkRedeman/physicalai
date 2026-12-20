@@ -16,6 +16,8 @@ from physicalai_mujoco_plugin.beer_pong import (
     BALL_RADIUS,
     BALL_SPAWN_X,
     BALL_SPAWN_Y,
+    BEER_PONG_BOUNCE_INSTRUCTION,
+    BOUNCE_RACK,
     CUP_BODIES,
     CUP_COUNT,
     CUP_DIAMETER,
@@ -26,6 +28,7 @@ from physicalai_mujoco_plugin.beer_pong import (
     CUP_REMOVED_POSITIONS,
     LARGE_CUP_LAYOUT,
     LARGE_RACK,
+    PRACTICE_RACK,
     SCORE_DWELL_S,
     TABLE_STYLE_MATERIALS,
     TABLE_VARIANTS,
@@ -105,7 +108,7 @@ def _tip_cup(sim, cup_name: str, angle: float = np.pi / 2) -> int:
 
 class TestScene:
     def test_registered_for_one_rebot(self) -> None:
-        for scene_id in ("beer_pong", "beer_pong_large", "beer_pong_variable"):
+        for scene_id in ("beer_pong", "beer_pong_bounce", "beer_pong_large", "beer_pong_variable"):
             scene = get_scene(scene_id)
             assert scene.robots == ("rebot_b601",)
             assert scene.arm_counts == (1,)
@@ -188,6 +191,30 @@ class TestScene:
             positions.append(task.cup_positions)
         assert positions[0] == positions[1] == positions[-1]  # layout still repeats with the seed
         assert all(a != b for a, b in zip(seen, seen[1:], strict=False))
+
+    def test_bounce_scene_uses_the_practice_table_with_a_one_bounce_rack(self) -> None:
+        scene = get_scene("beer_pong_bounce")
+        bounce_sim = load_sim(
+            scene.scene_xml_path,
+            scene,
+            REBOT,
+            unit="degrees",
+            torque_mode="pd",
+            rng=np.random.default_rng(0),
+            reseed=lambda: None,
+            arms=1,
+        )
+        task = bounce_sim.on_reset
+        task.set_table_variant("wood")
+        task(bounce_sim.model, bounce_sim.data, np.random.default_rng(0))
+        assert isinstance(task, BeerPongTask)
+        assert task.rack_layout is BOUNCE_RACK
+        assert task.bounce_required
+        assert task.instruction == BEER_PONG_BOUNCE_INSTRUCTION
+        assert task.release_options == BOUNCE_RACK.release_options
+        assert task.table_end_x == pytest.approx(PRACTICE_RACK.table_end_x)
+        assert len(task.cup_positions) == CUP_COUNT
+        assert task.describe()["bounce_required"] is True
 
     def test_large_scene_resizes_table_and_uses_the_far_rack(self) -> None:
         scene = get_scene("beer_pong_large")
@@ -400,6 +427,30 @@ class TestTask:
         assert not state.success
         assert len(task.active_cups) == CUP_COUNT
 
+    def test_bounce_scene_rejects_a_cup_entry_without_a_table_bounce(self) -> None:
+        scene = get_scene("beer_pong_bounce")
+        bounce_sim = load_sim(
+            scene.scene_xml_path,
+            scene,
+            REBOT,
+            unit="degrees",
+            torque_mode="pd",
+            rng=np.random.default_rng(0),
+            reseed=lambda: None,
+            arms=1,
+        )
+        task = bounce_sim.on_reset
+        task.set_table_variant("wood")
+        task(bounce_sim.model, bounce_sim.data, np.random.default_rng(0))
+        cup_name = task.active_cups[0]
+        _cup_drop(task, bounce_sim, cup_name)
+        bounce_sim.data.time += SCORE_DWELL_S + 0.01
+        state = task.evaluate(bounce_sim.model, bounce_sim.data)
+        assert not state.entered
+        assert not state.success
+        assert task.score == 0
+        assert len(task.active_cups) == CUP_COUNT
+
     def test_all_ten_cups_complete_the_game_and_reset_the_rack(self, sim) -> None:
         task = _reset(sim, 2)
         resets: list[int] = []
@@ -454,6 +505,42 @@ class TestDemonstrator:
         home = np.asarray(ik.arm.home)
         for xy in ((0.22, -0.15), (0.36, 0.15), (0.30, 0.0), (0.23, 0.14), (0.36, -0.14)):
             assert ik.grasp_pose(home, xy) is not None, xy
+
+    def test_scripted_bounce_throw_scores_after_one_table_bounce(self) -> None:
+        scene = get_scene("beer_pong_bounce")
+        bounce_sim = load_sim(
+            scene.scene_xml_path,
+            scene,
+            REBOT,
+            unit="degrees",
+            torque_mode="pd",
+            rng=np.random.default_rng(0),
+            reseed=lambda: None,
+            arms=1,
+        )
+        task = bounce_sim.on_reset
+        task.set_table_variant("wood")
+        task(bounce_sim.model, bounce_sim.data, np.random.default_rng(0))
+        demo = BeerPongDemonstrator(bounce_sim.model, task)
+        substeps = round(0.02 / float(bounce_sim.model.opt.timestep))
+        demo.begin_throw()
+        scoring_state = None
+        for _ in range(1000):
+            demo.step(bounce_sim.data, 0.02, apply=True)
+            for _ in range(substeps):
+                mujoco.mj_step(bounce_sim.model, bounce_sim.data)
+            state = task.evaluate(bounce_sim.model, bounce_sim.data)
+            if state.success:
+                scoring_state = state
+            if demo.phase == "done":
+                break
+        assert demo.phase == "done"
+        assert demo.outcome == "success", demo.failure
+        assert demo.awaiting_throw
+        assert task.score == 1
+        assert scoring_state is not None
+        assert scoring_state.ball_bounces == 1
+        assert task.describe()["ball_bounces"] == 0  # the next throw's fresh ball
 
     def test_scripted_pick_and_throw_scores_a_cup(self, sim) -> None:
         task = _reset(sim, 0)

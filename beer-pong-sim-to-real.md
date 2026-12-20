@@ -2,7 +2,9 @@
 
 This guide describes how to reproduce the simulated `beer_pong` cell in the physical world, calibrate the robot and cameras, record useful training data, and deploy or fine-tune a policy trained on the MuJoCo beer-pong scenes.
 
-The reference setup is **one table-mounted Seeed reBot B601-RS**, the **`beer_pong` / `beer_pong_large` / `beer_pong_variable`** scenes, **ten BPONG-style 16 oz cups**, and a **40 mm orange ping-pong ball**.
+The reference setup is **one table-mounted Seeed reBot B601-RS**, the **`beer_pong` / `beer_pong_bounce` / `beer_pong_large` / `beer_pong_variable`** scenes, **ten BPONG-style 16 oz cups**, and a **40 mm orange ping-pong ball**.
+
+`beer_pong_bounce` uses the same `1450 mm` practice table and rack as `beer_pong`, but scores only when the ball bounces exactly once on the table before entering a cup; use it when training or evaluating a one-bounce policy in the same physical cell.
 
 ![Dimensioned top and side views of the beer-pong setup](beer-pong-sim-to-real.svg)
 
@@ -54,6 +56,7 @@ The scene models the table as a `610 × L × 30 mm` box with the top surface at 
 | Scene                | Table length                         | Near edge     | Far edge            | Rack used                             |
 | -------------------- | ------------------------------------ | ------------- | ------------------- | ------------------------------------- |
 | `beer_pong`          | `1450 mm`                            | `X = −200 mm` | `X = +1250 mm`      | Practice rack                         |
+| `beer_pong_bounce`   | `1450 mm`                            | `X = −200 mm` | `X = +1250 mm`      | Practice rack, one bounce required    |
 | `beer_pong_large`    | `1700 mm`                            | `X = −200 mm` | `X = +1500 mm`      | Large rack                            |
 | `beer_pong_variable` | Random `1450–1700 mm` per fresh rack | `X = −200 mm` | `X = −200 + length` | Practice up to `1575 mm`; large above |
 
@@ -161,7 +164,7 @@ The ball spawn rectangle was chosen so the B601 can grasp it. Keep real ball pla
 
 A throw scores when the ball passes down through a cup's rim, enters the cup, stays inside, and comes to rest:
 
-- Rim entry: the crossing point at the rim must be within `inner_top_radius − ball_radius + 3 mm` (`44.55 − 20 + 3 = 27.55 mm` radius).
+- Rim entry: the crossing point at the rim must be within `inner_top_radius − ball_radius + 3 mm` (`44.55 − 20 + 3 = 27.55 mm` radius). In `beer_pong_bounce`, the ball must also bounce exactly once on the table before that rim crossing; direct entries and entries after two or more table bounces do not score.
 - Rest: linear speed `≤ 0.08 m/s` and angular speed `≤ 5 rad/s`, while not touching the robot.
 - Dwell: the ball must remain inside and at rest for **`1.5 s`**.
 - The scored cup and ball stay visible for the rest of a Studio autopilot episode and are removed between episodes. A miss ends the episode as `failure`, so Studio discards it.

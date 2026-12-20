@@ -807,6 +807,26 @@ _SCENES: dict[str, SceneConfig] = {
         front_view=FrontView(distance=1.8, aim=(0.45, 0.0, 0.12), elevation_deg=38.0),
         viewer_view=ViewerView(position=(-0.28, -0.42, 1.35), look_at=(0.55, 0.03, -0.30), fov_deg=54.0),
     ),
+    "beer_pong_bounce": SceneConfig(
+        scene_id="beer_pong_bounce",
+        display_name="Beer Pong (Bounce Shot)",
+        description="Bounce the ball once on the table before it lands in each of the ten cups",
+        scene_xml_relpath="scenes/beer_pong/scene.xml",
+        free_joints=(BEER_PONG_BALL_JOINT, *BEER_PONG_CUP_JOINTS),
+        target_bodies=BEER_PONG_CUP_BODIES,
+        spawn_center=(0.30, 0.0),
+        spawn_min_r=0.05,
+        spawn_max_r=0.16,
+        spawn_angle_half_deg=60.0,
+        target_min_sep=0.10,
+        robots=("rebot_b601",),
+        arm_counts=(1,),
+        layout="fixed",
+        profile_home_qpos=(("rebot_b601", bucket_sort_home("rebot_b601")),),
+        floor_depth=0.75,
+        front_view=FrontView(distance=1.8, aim=(0.45, 0.0, 0.12), elevation_deg=38.0),
+        viewer_view=ViewerView(position=(-0.28, -0.42, 1.35), look_at=(0.55, 0.03, -0.30), fov_deg=54.0),
+    ),
     "beer_pong_large": SceneConfig(
         scene_id="beer_pong_large",
         display_name="Beer Pong (Large Table)",
@@ -887,6 +907,9 @@ _RESET_FUNCTIONS: dict[str, Callable[[SceneConfig, RobotProfile, int, tuple[int,
         scene.home_pose(arms, profile), roots, scene.task_layout(profile, arms)
     ),
     "beer_pong": lambda scene, profile, arms, roots: _beer_pong_reset(scene.home_pose(arms, profile), roots),
+    "beer_pong_bounce": lambda scene, profile, arms, roots: _beer_pong_reset(
+        scene.home_pose(arms, profile), roots, "bounce"
+    ),
     "beer_pong_large": lambda scene, profile, arms, roots: _beer_pong_reset(
         scene.home_pose(arms, profile), roots, "large"
     ),

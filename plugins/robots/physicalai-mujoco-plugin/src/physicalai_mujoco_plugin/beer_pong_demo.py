@@ -34,6 +34,12 @@ GRIP_OPEN = 0.050
 GRIP_BALL = 0.019
 """Per-finger opening on the 40 mm ball: a 2 mm total squeeze, enough to hold without wedging it out."""
 
+BOUNCE_GRASP_YAW_DEG = 240.0
+"""Reference grasp yaw for the bounce-shot scene; each throw adds its aim yaw so the release repeats."""
+
+BOUNCE_WINDUP_TIME_S = 3.0
+"""Longer wind-up for the bounce-shot scene, settling the arm and ball before the release swing."""
+
 # End poses of the base swing before its aim yaw is added to joint 1. Both keep the wrist forward.
 WINDUP_Q = np.array([-0.54, -0.92, -0.85, 1.17, -0.34, 0.88], dtype=np.float64)
 FOLLOW_Q = np.array([0.09, -1.58, -1.72, -0.13, 0.32, 1.50], dtype=np.float64)
@@ -143,13 +149,14 @@ class BeerPongIK:
         return q, ep, er
 
     def grasp_pose(
-        self, q_home: np.ndarray, ball_xy: tuple[float, float]
+        self, q_home: np.ndarray, ball_xy: tuple[float, float], *, fixed_yaw_deg: float | None = None
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, float] | None:
         """Find pregrasp, grasp and lift joints with one yaw that reaches all three."""
         approach = np.array([0.0, 0.0, -1.0])
         x, y = ball_xy
+        yaws_deg: tuple[float, ...] | range = (fixed_yaw_deg,) if fixed_yaw_deg is not None else range(0, 360, 15)
         for seed in (q_home, *self._fallback_seeds):
-            for degrees in range(0, 360, 15):
+            for degrees in yaws_deg:
                 yaw = np.radians(degrees)
                 closing = np.array([np.cos(yaw), np.sin(yaw), 0.0])
                 q_pre, ep1, er1 = self.solve(seed, np.array([x, y, PREGRASP_TCP_Z]), approach, closing)
@@ -188,6 +195,9 @@ class BeerPongDemonstrator:
         self.model = model
         self.task = task
         self.reset_on_failure = reset_on_failure
+        self._bounce = bool(getattr(task, "bounce_required", False))
+        self._grasp_yaw_deg = BOUNCE_GRASP_YAW_DEG if self._bounce else None
+        self._windup_time = BOUNCE_WINDUP_TIME_S if self._bounce else WINDUP_TIME_S
         self.ik = BeerPongIK(model)
         self.arm = REBOT_ARM
         self.phase: Phase = "idle"
@@ -379,11 +389,13 @@ class BeerPongDemonstrator:
         elif phase == "lift":
             if self._phase_t >= LIFT_TIME_S:
                 if self._ball_held():
-                    self._start_move("windup", self._plan.q_lift, self._windup_q, GRIP_BALL, GRIP_BALL, WINDUP_TIME_S)
+                    self._start_move(
+                        "windup", self._plan.q_lift, self._windup_q, GRIP_BALL, GRIP_BALL, self._windup_time
+                    )
                 else:
                     self._fail("grasp_lost")
         elif phase == "windup":
-            if self._phase_t >= WINDUP_TIME_S + WINDUP_HOLD_S:
+            if self._phase_t >= self._windup_time + WINDUP_HOLD_S:
                 if not self._ball_held():
                     self._fail("windup_lost_ball")
                 elif self._ball_position[2] <= 0.12:
@@ -444,7 +456,10 @@ class BeerPongDemonstrator:
         self._score_before = self.task.score
         self._throws += 1
         ball_xy = (float(self._ball_position[0]), float(self._ball_position[1]))
-        result = self.ik.grasp_pose(self._home, ball_xy)
+        grasp_yaw_deg = self._grasp_yaw_deg
+        if grasp_yaw_deg is not None:
+            grasp_yaw_deg += float(np.degrees(self._windup_q[0] - WINDUP_Q[0]))
+        result = self.ik.grasp_pose(self._home, ball_xy, fixed_yaw_deg=grasp_yaw_deg)
         if result is None:
             self._fail("no_grasp_ik")
             return

@@ -594,7 +594,7 @@ class ConveyorAutomation:
         if beer_task is not None:
             if applied.stage == "resetting":
                 if applied.generation is None:
-                    self._ready(applied, BEER_PONG_TASK)
+                    self._ready(applied, beer_task.instruction)
                     return
                 generation = (id(beer_task), beer_task.reset_count)
                 if generation == applied.generation:
@@ -602,7 +602,7 @@ class ConveyorAutomation:
                         self.book.latch(episode_id, "aborted", reason="The scene did not reset for a new episode.")
                     return
                 applied.generation = generation
-                self._ready(applied, BEER_PONG_TASK)
+                self._ready(applied, beer_task.instruction)
             return
         task = self._bucket_task
         if task is None:
