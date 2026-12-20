@@ -19,6 +19,7 @@ from physicalai_mujoco_plugin.beer_pong import (
     BALL_JOINT as BEER_PONG_BALL_JOINT,
     CUP_BODIES as BEER_PONG_CUP_BODIES,
     CUP_JOINTS as BEER_PONG_CUP_JOINTS,
+    VARIABLE_BOUNCE_RACK_LAYOUT as BEER_PONG_VARIABLE_BOUNCE_RACK,
     VARIABLE_RACK_LAYOUT as BEER_PONG_VARIABLE_RACK,
     BeerPongTask,
 )
@@ -810,7 +811,7 @@ _SCENES: dict[str, SceneConfig] = {
     "beer_pong_bounce": SceneConfig(
         scene_id="beer_pong_bounce",
         display_name="Beer Pong (Bounce Shot)",
-        description="Bounce the ball once on the table before it lands in each of the ten cups",
+        description="Bounce the ball once on the table before each cup, on a random 1.45-1.70 m table",
         scene_xml_relpath="scenes/beer_pong/scene.xml",
         free_joints=(BEER_PONG_BALL_JOINT, *BEER_PONG_CUP_JOINTS),
         target_bodies=BEER_PONG_CUP_BODIES,
@@ -824,7 +825,7 @@ _SCENES: dict[str, SceneConfig] = {
         layout="fixed",
         profile_home_qpos=(("rebot_b601", bucket_sort_home("rebot_b601")),),
         floor_depth=0.75,
-        front_view=FrontView(distance=1.8, aim=(0.45, 0.0, 0.12), elevation_deg=38.0),
+        front_view=FrontView(distance=1.98, aim=(0.50, 0.0, 0.12), elevation_deg=38.0),
         viewer_view=ViewerView(position=(-0.28, -0.42, 1.35), look_at=(0.55, 0.03, -0.30), fov_deg=54.0),
     ),
     "beer_pong_large": SceneConfig(
@@ -908,7 +909,7 @@ _RESET_FUNCTIONS: dict[str, Callable[[SceneConfig, RobotProfile, int, tuple[int,
     ),
     "beer_pong": lambda scene, profile, arms, roots: _beer_pong_reset(scene.home_pose(arms, profile), roots),
     "beer_pong_bounce": lambda scene, profile, arms, roots: _beer_pong_reset(
-        scene.home_pose(arms, profile), roots, "bounce"
+        scene.home_pose(arms, profile), roots, BEER_PONG_VARIABLE_BOUNCE_RACK
     ),
     "beer_pong_large": lambda scene, profile, arms, roots: _beer_pong_reset(
         scene.home_pose(arms, profile), roots, "large"

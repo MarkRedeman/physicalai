@@ -183,17 +183,35 @@ BOUNCE_RACK = RackLayout(
 )
 """The 1.45 m practice table with calibrated one-bounce throws: the ball rebounds once off the table into a cup."""
 
-RACK_LAYOUTS = {layout.name: layout for layout in (PRACTICE_RACK, LARGE_RACK, BOUNCE_RACK)}
-"""Table and rack presets by name (``practice``, ``large`` or ``bounce``)."""
+BOUNCE_LARGE_RACK = RackLayout(
+    name="bounce_large",
+    table_end_x=LARGE_RACK.table_end_x,
+    cup_layout=LARGE_CUP_LAYOUT,
+    release_options=(
+        (0.85, 0.595, 0.8648, 0.1616),
+        (0.80, 0.480, 0.9602, -0.0506),
+        (1.20, 0.840, 1.1275, 0.1310),
+        (0.57, 0.422, 1.2302, 0.1155),
+    ),
+    bounce=True,
+)
+"""The 1.70 m table with calibrated one-bounce throws for its far-end rack."""
+
+RACK_LAYOUTS = {layout.name: layout for layout in (PRACTICE_RACK, LARGE_RACK, BOUNCE_RACK, BOUNCE_LARGE_RACK)}
+"""Table and rack presets by name (``practice``, ``large``, ``bounce`` or ``bounce_large``)."""
 
 VARIABLE_RACK_LAYOUT = "variable"
 """Rack layout name for the scene that randomizes the table length on every full reset."""
+VARIABLE_BOUNCE_RACK_LAYOUT = "variable_bounce"
+"""Rack layout name for the one-bounce scene that randomizes the table length on every full reset."""
 VARIABLE_TABLE_LENGTH_RANGE = (1.45, 1.70)
-"""Random table lengths in metres for the variable scene: the calibrated practice-to-large range."""
+"""Random table lengths in metres for the variable scenes: the calibrated practice-to-large range."""
 VARIABLE_RACK_SWITCH_LENGTH = 1.575
 """Variable tables up to this length use the practice rack; longer tables use the large rack."""
 VARIABLE_RACKS = (PRACTICE_RACK, LARGE_RACK)
-"""Calibrated racks the variable scene chooses between by table length."""
+"""Calibrated direct-shot racks the variable scene chooses between by table length."""
+VARIABLE_BOUNCE_RACKS = (BOUNCE_RACK, BOUNCE_LARGE_RACK)
+"""Calibrated one-bounce racks the variable bounce scene chooses between by table length."""
 
 CUP_JITTER_XY = 0.004
 """Each cup's rest position is perturbed by at most this many metres in x and y at every rack reset."""
@@ -482,8 +500,9 @@ class BeerPongTask:
         rack_layout: str = "practice",
         table_variant: str | None = None,
     ) -> None:
-        if rack_layout != VARIABLE_RACK_LAYOUT and rack_layout not in RACK_LAYOUTS:
-            choices = (*RACK_LAYOUTS, VARIABLE_RACK_LAYOUT)
+        variable_layouts = (VARIABLE_RACK_LAYOUT, VARIABLE_BOUNCE_RACK_LAYOUT)
+        if rack_layout not in (*RACK_LAYOUTS, *variable_layouts):
+            choices = (*RACK_LAYOUTS, *variable_layouts)
             msg = f"Unknown beer_pong rack layout {rack_layout!r}; choose one of {choices}"
             raise ValueError(msg)
         if table_variant is not None and table_variant not in TABLE_VARIANTS:
@@ -491,8 +510,11 @@ class BeerPongTask:
             raise ValueError(msg)
         self._place_home = place_home
         self._robot_roots = tuple(robot_roots)
-        self._variable_rack = rack_layout == VARIABLE_RACK_LAYOUT
-        self._rack = PRACTICE_RACK if self._variable_rack else RACK_LAYOUTS[rack_layout]
+        self._variable_rack = rack_layout in variable_layouts
+        self._variable_racks = (
+            VARIABLE_BOUNCE_RACKS if rack_layout == VARIABLE_BOUNCE_RACK_LAYOUT else VARIABLE_RACKS
+        )
+        self._rack = self._variable_racks[0] if self._variable_rack else RACK_LAYOUTS[rack_layout]
         self._table_rng = np.random.default_rng()
         self._table_end_x = self._rack.table_end_x
         self.table_length = self._table_end_x - TABLE_START_X
@@ -644,7 +666,8 @@ class BeerPongTask:
         previous_end = self._table_end_x
         if self._variable_rack:
             self.table_length = float(self._table_rng.uniform(*VARIABLE_TABLE_LENGTH_RANGE))
-            self._rack = LARGE_RACK if self.table_length > VARIABLE_RACK_SWITCH_LENGTH else PRACTICE_RACK
+            near_rack, far_rack = self._variable_racks
+            self._rack = far_rack if self.table_length > VARIABLE_RACK_SWITCH_LENGTH else near_rack
             self._table_end_x = self.table_length + TABLE_START_X
             logger.info("Beer pong: table length {:.2f} m", self.table_length)
         else:
@@ -993,6 +1016,7 @@ __all__ = [
     "BALL_SPAWN_Y",
     "BEER_PONG_BOUNCE_INSTRUCTION",
     "BEER_PONG_INSTRUCTION",
+    "BOUNCE_LARGE_RACK",
     "BOUNCE_RACK",
     "CUP_BASE_RADIUS",
     "CUP_BODIES",
@@ -1022,6 +1046,8 @@ __all__ = [
     "TABLE_START_X",
     "TABLE_STYLE_MATERIALS",
     "TABLE_VARIANTS",
+    "VARIABLE_BOUNCE_RACK_LAYOUT",
+    "VARIABLE_BOUNCE_RACKS",
     "VARIABLE_RACK_LAYOUT",
     "VARIABLE_RACKS",
     "VARIABLE_RACK_SWITCH_LENGTH",

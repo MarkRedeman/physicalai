@@ -32,6 +32,7 @@ from physicalai_mujoco_plugin.beer_pong import (
     SCORE_DWELL_S,
     TABLE_STYLE_MATERIALS,
     TABLE_VARIANTS,
+    VARIABLE_BOUNCE_RACKS,
     VARIABLE_RACKS,
     VARIABLE_RACK_SWITCH_LENGTH,
     VARIABLE_TABLE_LENGTH_RANGE,
@@ -192,7 +193,7 @@ class TestScene:
         assert positions[0] == positions[1] == positions[-1]  # layout still repeats with the seed
         assert all(a != b for a, b in zip(seen, seen[1:], strict=False))
 
-    def test_bounce_scene_uses_the_practice_table_with_a_one_bounce_rack(self) -> None:
+    def test_bounce_scene_randomizes_table_length_and_uses_a_one_bounce_rack(self) -> None:
         scene = get_scene("beer_pong_bounce")
         bounce_sim = load_sim(
             scene.scene_xml_path,
@@ -206,15 +207,33 @@ class TestScene:
         )
         task = bounce_sim.on_reset
         task.set_table_variant("wood")
-        task(bounce_sim.model, bounce_sim.data, np.random.default_rng(0))
-        assert isinstance(task, BeerPongTask)
-        assert task.rack_layout is BOUNCE_RACK
-        assert task.bounce_required
-        assert task.instruction == BEER_PONG_BOUNCE_INSTRUCTION
-        assert task.release_options == BOUNCE_RACK.release_options
-        assert task.table_end_x == pytest.approx(PRACTICE_RACK.table_end_x)
-        assert len(task.cup_positions) == CUP_COUNT
-        assert task.describe()["bounce_required"] is True
+        model = bounce_sim.model
+        top = model.geom("table_top").id
+        lengths: list[float] = []
+        racks: set[str] = set()
+        for seed in range(24):
+            task._table_rng = np.random.default_rng(seed)  # noqa: SLF001
+            task(model, bounce_sim.data, np.random.default_rng(seed))
+            low, high = VARIABLE_TABLE_LENGTH_RANGE
+            assert low <= task.table_length <= high
+            assert task.table_end_x == pytest.approx(task.table_length - 0.20)
+            assert model.geom_pos[top][0] == pytest.approx(0.5 * (-0.20 + task.table_end_x))
+            assert model.geom_size[top][0] == pytest.approx(0.5 * (task.table_end_x + 0.20))
+            expected_rack = (
+                VARIABLE_BOUNCE_RACKS[0]
+                if task.table_length <= VARIABLE_RACK_SWITCH_LENGTH
+                else VARIABLE_BOUNCE_RACKS[1]
+            )
+            assert task.rack_layout is expected_rack
+            assert task.bounce_required
+            assert task.instruction == BEER_PONG_BOUNCE_INSTRUCTION
+            assert task.release_options == expected_rack.release_options
+            assert len(task.cup_positions) == CUP_COUNT
+            assert task.describe()["bounce_required"] is True
+            lengths.append(task.table_length)
+            racks.add(task.rack_layout.name)
+        assert len(set(lengths)) > 1
+        assert racks == {rack.name for rack in VARIABLE_BOUNCE_RACKS}
 
     def test_large_scene_resizes_table_and_uses_the_far_rack(self) -> None:
         scene = get_scene("beer_pong_large")
@@ -520,7 +539,9 @@ class TestDemonstrator:
         )
         task = bounce_sim.on_reset
         task.set_table_variant("wood")
+        task._table_rng = np.random.default_rng(2)  # noqa: SLF001 - a practice-length table for this throw
         task(bounce_sim.model, bounce_sim.data, np.random.default_rng(0))
+        assert task.table_length <= VARIABLE_RACK_SWITCH_LENGTH
         demo = BeerPongDemonstrator(bounce_sim.model, task)
         substeps = round(0.02 / float(bounce_sim.model.opt.timestep))
         demo.begin_throw()

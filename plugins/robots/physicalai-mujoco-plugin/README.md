@@ -595,7 +595,7 @@ The plugin ships with built-in scenes that provide different environments for th
 | `conveyor_sort`               | Sort items off a moving belt into bins   | 24-item pool | 4 bins      | 1, 2 |
 | `bucket_sort` (arms)          | Put the named object in the named bucket | 3 objects    | 3 buckets   | 1, 2 |
 | `beer_pong`                   | Throw the ball into all ten cups         | 1 ball       | 10 cups     | 1    |
-| `beer_pong_bounce`            | Bounce the ball once before each cup     | 1 ball       | 10 cups     | 1    |
+| `beer_pong_bounce`            | Bounce once before each cup; variable table | 1 ball       | 10 cups     | 1    |
 | `beer_pong_large`             | Beer pong on a longer 1.70 m table       | 1 ball       | 10 cups     | 1    |
 | `beer_pong_variable`          | Beer pong on a random 1.45-1.70 m table  | 1 ball       | 10 cups     | 1    |
 | `floor_flat`                  | A flat floor for a floating-base robot   | none         | none        | 1    |
@@ -678,7 +678,7 @@ The buckets collide as box primitives in `scene.xml` (keep them in sync with `bu
 
 `beer_pong_large` (`--scene beer_pong_large`) is the same game on a **1.70 m** x 0.61 m table, with the rack from about 0.87 to 1.25 m from the base. That is the far end of what the B601-RS can reach reliably with a clean, steep cup entry; it is not yet a full 2.44 m regulation-length shot. The table and rack presets live in `beer_pong.RACK_LAYOUTS` (`practice`, `large`, `bounce`) with their calibrated throw choices, so another preset can be added the same way.
 
-`beer_pong_bounce` (`--scene beer_pong_bounce`) is the same 1.45 m practice table and rack, but a throw scores only if the ball bounces **exactly once** on the table before entering a cup; direct entries and entries after two or more table bounces do not count. The scripted demonstrator uses a fixed grasp yaw relative to the aim, a longer wind-up and calibrated one-bounce release choices for the four cup rows. `/health` reports `episode.bounce_required`, the current throw's `episode.ball_bounces`, and the bounce-specific `instruction`.
+`beer_pong_bounce` (`--scene beer_pong_bounce`) randomizes the table length between **1.45 m and 1.70 m** on every fresh ten-cup rack, using calibrated one-bounce racks: the practice bounce rack up to 1.575 m and the large bounce rack above it. A throw scores only if the ball bounces **exactly once** on the table before entering a cup; direct entries and entries after two or more table bounces do not count. The scripted demonstrator uses a fixed grasp yaw relative to the aim, a longer wind-up and calibrated one-bounce release choices for the four cup rows of both racks. `/health` reports `episode.table_length`, `episode.table_layout`, `episode.bounce_required`, the current throw's `episode.ball_bounces`, and the bounce-specific `instruction`.
 
 `beer_pong_variable` (`--scene beer_pong_variable`) randomizes the table length between **1.45 m and 1.70 m** on every fresh ten-cup rack. Tables up to 1.575 m use the calibrated practice rack and longer tables use the large rack, so the scripted throws stay calibrated across the whole range and the table length changes after every cleared rack (alongside the table visual style). The current length and chosen rack are reported in `GET /health` (`episode.table_length` and `episode.table_layout`).
 

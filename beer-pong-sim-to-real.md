@@ -4,7 +4,7 @@ This guide describes how to reproduce the simulated `beer_pong` cell in the phys
 
 The reference setup is **one table-mounted Seeed reBot B601-RS**, the **`beer_pong` / `beer_pong_bounce` / `beer_pong_large` / `beer_pong_variable`** scenes, **ten BPONG-style 16 oz cups**, and a **40 mm orange ping-pong ball**.
 
-`beer_pong_bounce` uses the same `1450 mm` practice table and rack as `beer_pong`, but scores only when the ball bounces exactly once on the table before entering a cup; use it when training or evaluating a one-bounce policy in the same physical cell.
+`beer_pong_bounce` uses the same variable `1450–1700 mm` table range as `beer_pong_variable`, but scores only when the ball bounces exactly once on the table before entering a cup; use it when training or evaluating a one-bounce policy in the same physical cell.
 
 ![Dimensioned top and side views of the beer-pong setup](beer-pong-sim-to-real.svg)
 
@@ -53,12 +53,12 @@ The scene XML comment calls the overview camera corner "near-left". In the robot
 
 The scene models the table as a `610 × L × 30 mm` box with the top surface at `Z = 0`:
 
-| Scene                | Table length                         | Near edge     | Far edge            | Rack used                             |
-| -------------------- | ------------------------------------ | ------------- | ------------------- | ------------------------------------- |
-| `beer_pong`          | `1450 mm`                            | `X = −200 mm` | `X = +1250 mm`      | Practice rack                         |
-| `beer_pong_bounce`   | `1450 mm`                            | `X = −200 mm` | `X = +1250 mm`      | Practice rack, one bounce required    |
-| `beer_pong_large`    | `1700 mm`                            | `X = −200 mm` | `X = +1500 mm`      | Large rack                            |
-| `beer_pong_variable` | Random `1450–1700 mm` per fresh rack | `X = −200 mm` | `X = −200 + length` | Practice up to `1575 mm`; large above |
+| Scene                | Table length                         | Near edge     | Far edge            | Rack used                                                  |
+| -------------------- | ------------------------------------ | ------------- | ------------------- | ---------------------------------------------------------- |
+| `beer_pong`          | `1450 mm`                            | `X = −200 mm` | `X = +1250 mm`      | Practice rack                                              |
+| `beer_pong_bounce`   | Random `1450–1700 mm` per fresh rack | `X = −200 mm` | `X = −200 + length` | Practice up to `1575 mm`; large above, one bounce required |
+| `beer_pong_large`    | `1700 mm`                            | `X = −200 mm` | `X = +1500 mm`      | Large rack                                                 |
+| `beer_pong_variable` | Random `1450–1700 mm` per fresh rack | `X = −200 mm` | `X = −200 + length` | Practice up to `1575 mm`; large above                      |
 
 Other details:
 
