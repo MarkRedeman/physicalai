@@ -8,8 +8,9 @@ from __future__ import annotations
 import mujoco
 import numpy as np
 import pytest
-from physicalai_studio_plugin.autopilot import EpisodeRequest
+from physicalai_studio_plugin.autopilot import Episode, EpisodeRequest
 
+from physicalai_mujoco_plugin import conveyor_automation
 from physicalai_mujoco_plugin.beer_pong import (
     BALL_JOINT,
     BALL_RADIUS,
@@ -90,6 +91,16 @@ def _cup_drop(task: BeerPongTask, sim, cup_name: str = CUP_BODIES[0], velocity=(
     task.evaluate(sim.model, sim.data)
     _ball_at_cup_local(sim, cup_name, (0.005, -0.004, 0.082), velocity)
     return task.evaluate(sim.model, sim.data)
+
+
+def _tip_cup(sim, cup_name: str, angle: float = np.pi / 2) -> int:
+    """Tip *cup_name* by *angle* radians about the table X axis and return its body id."""
+    joint = sim.model.joint(f"{cup_name}:joint")
+    adr, dof = int(joint.qposadr[0]), int(joint.dofadr[0])
+    sim.data.qpos[adr + 3 : adr + 7] = (np.cos(angle / 2), np.sin(angle / 2), 0.0, 0.0)
+    sim.data.qvel[dof : dof + 6] = 0.0
+    mujoco.mj_forward(sim.model, sim.data)
+    return int(sim.model.body(cup_name).id)
 
 
 class TestScene:
@@ -335,6 +346,32 @@ class TestTask:
         np.testing.assert_allclose(sim.data.xpos[cup_body], removed, atol=1e-5)
         assert task.throws == throws_before + 1
 
+    def test_fallen_cups_are_restored_upright_before_the_next_ball(self, sim) -> None:
+        task = _reset(sim, 5)
+        name = task.active_cups[1]
+        body = _tip_cup(sim, name)
+        assert float(sim.data.xmat[body].reshape(3, 3)[2, 2]) < 0.7
+
+        restored = task.restore_fallen_cups(sim.model, sim.data)
+        assert restored == (name,)
+        assert task.restored_cups == 1
+        index = CUP_BODIES.index(name)
+        expected = task.cup_positions[index]
+        np.testing.assert_allclose(sim.data.xpos[body][:2], expected, atol=1e-6)
+        assert float(sim.data.xpos[body][2]) == pytest.approx(0.0, abs=1e-6)
+        np.testing.assert_allclose(sim.data.xmat[body].reshape(3, 3)[:, 2], (0.0, 0.0, 1.0), atol=1e-6)
+        assert task.restore_fallen_cups(sim.model, sim.data) == ()
+        assert task.restored_cups == 1
+
+        other = task.active_cups[2]
+        other_body = _tip_cup(sim, other)
+        task.reset_ball(sim.model, sim.data, np.random.default_rng(9))
+        assert task.restored_cups == 2
+        np.testing.assert_allclose(
+            sim.data.xpos[other_body][:2], task.cup_positions[CUP_BODIES.index(other)], atol=1e-6
+        )
+        assert float(sim.data.xmat[other_body].reshape(3, 3)[2, 2]) > 0.99
+
     def test_moving_ball_is_not_scored_or_removed(self, sim) -> None:
         task = _reset(sim, 0)
         cup_name = task.active_cups[0]
@@ -436,6 +473,93 @@ class TestDemonstrator:
         assert task.score == 1
         assert len(task.active_cups) == CUP_COUNT - task.score
         assert task.last_scored_cup is not None
+
+    def test_studio_episode_preparation_restores_fallen_cups_without_resetting_the_rack(self) -> None:
+        robot = MuJoCoRobot("rebot_b601", scene="beer_pong", cameras=[], http_port=0, seed=0, substeps=40)
+        robot.connect()
+        try:
+            book = robot._automation.book
+            task = robot._sim.on_reset
+            cup = task.active_cups[0]
+            body = _tip_cup(robot._sim, cup)
+            reset_count = task.reset_count
+            positions = task.cup_positions
+
+            episode = book.create(EpisodeRequest())
+            for _ in range(200):
+                robot.get_observation()
+                book.leader_fields()
+                if book.get(episode.id).phase == "ready":
+                    break
+            assert book.get(episode.id).phase == "ready"
+            assert task.reset_count == reset_count
+            assert task.cup_positions == positions
+            assert task.restored_cups == 1
+            np.testing.assert_allclose(robot._sim.data.xpos[body][:2], positions[0], atol=1e-5)
+            assert float(robot._sim.data.xmat[body].reshape(3, 3)[2, 2]) > 0.99
+            book.abort(episode.id)
+        finally:
+            robot.disconnect()
+
+    def test_studio_beer_pong_resets_to_a_fresh_rack_after_failed_throws(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(conveyor_automation, "BEER_PONG_MAX_RETRIES", 2)
+        robot = MuJoCoRobot("rebot_b601", scene="beer_pong", cameras=[], http_port=0, seed=0, substeps=40)
+        robot.connect()
+        try:
+            automation = robot._automation
+            book = automation.book
+            task = robot._sim.on_reset
+            demo = automation._beer_pong_demo
+            assert demo is not None
+
+            def miss(data: object, dt: float, *, apply: bool = True) -> np.ndarray:
+                demo.phase = "done"
+                demo.outcome = "miss"
+                demo.failure = None
+                demo.awaiting_throw = True
+                return demo.target
+
+            monkeypatch.setattr(demo, "step", miss)
+            initial_reset_count = task.reset_count
+
+            def run_failed_episode() -> Episode:
+                episode = book.create(EpisodeRequest())
+                for _ in range(200):
+                    robot.get_observation()
+                    book.leader_fields()
+                    if book.get(episode.id).phase == "ready":
+                        break
+                assert book.get(episode.id).phase == "ready"
+                book.begin(episode.id)
+                for _ in range(100):
+                    robot.get_observation()
+                    book.leader_fields()
+                    if book.get(episode.id).phase == "ended":
+                        break
+                return book.get(episode.id)
+
+            for _ in range(2):
+                ended = run_failed_episode()
+                assert (ended.phase, ended.outcome) == ("ended", "failure")
+                assert "missed" in (ended.reason or "")
+                assert task.reset_count == initial_reset_count
+
+            episode = book.create(EpisodeRequest())
+            for _ in range(500):
+                robot.get_observation()
+                book.leader_fields()
+                if book.get(episode.id).phase == "ready":
+                    break
+            assert book.get(episode.id).phase == "ready"
+            assert task.reset_count == initial_reset_count + 1
+            assert task.score == 0
+            assert len(task.active_cups) == CUP_COUNT
+            assert automation._beer_pong_failed_throws == 0
+            book.abort(episode.id)
+        finally:
+            robot.disconnect()
 
     def test_mujoco_robot_autopilot_drive_removes_a_cup(self) -> None:
         robot = MuJoCoRobot("rebot_b601", scene="beer_pong", cameras=[], http_port=0, seed=0, substeps=40)

@@ -22,6 +22,10 @@
 * **mujoco:** Studio's MuJoCo follower probes report an owner as online only when it drives that entry's joints, so the single-arm entry no longer attaches to a bimanual simulation or the other way round.
 * **mujoco:** The viewer's autopilot option for the hand-added MuJoCo Virtual Leader is labelled **Virtual leader (manual teleop)**. The overview camera is no longer locked while Studio records; a switch during an autopilot episode ends the episode.
 
+### Fixed
+
+* **mujoco:** Beer-pong autopilot recording no longer stalls on a knocked-over cup or repeated misses: between throws, `BeerPongTask.restore_fallen_cups` puts active cups tilted past 30° (`beer_pong.CUP_FALLEN_TILT_DEG`) or below the tabletop back upright at their sampled rack positions, and the next Studio episode resets to a fresh rack after `conveyor_automation.BEER_PONG_MAX_RETRIES` (10) consecutive failed throws on the same rack.
+
 ### Removed
 
 * **mujoco:** `POST /studio/recording` (now `404`), the viewer's **Record in Studio** controls, the `start --studio-url` option and `MuJoCoRobot(studio_url=...)`: the simulation no longer connects to Studio, whose websocket session it used has not worked since Studio's runtime sessions changed. Studio records the autopilot from its recording page instead.

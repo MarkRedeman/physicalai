@@ -52,6 +52,14 @@ CUP_BOTTOM = 0.005
 CUP_WATER_Z = 0.062
 """Height of the simplified water surface above the cup base."""
 
+CUP_FALLEN_TILT_DEG = 30.0
+"""Tilt from vertical above which an active cup counts as fallen and is put back upright between throws."""
+
+CUP_FALLEN_MIN_Z = -0.005
+"""Cup body-origin height below the tabletop (m) that counts as fallen off the table."""
+
+_CUP_UPRIGHT_MIN_COS = float(np.cos(np.radians(CUP_FALLEN_TILT_DEG)))
+
 PRACTICE_CUP_LAYOUT = (
     (0.7910, 0.0000),
     (0.8724, -0.0650),
@@ -478,6 +486,8 @@ class BeerPongTask:
         self.throws = 0
         """How many balls have been placed in the current game, including the first."""
         self.last_scored_cup: str | None = None
+        self.restored_cups = 0
+        """Fallen cups put back upright during the current rack."""
         self.spawn_position: tuple[float, float] | None = None
         """Where the current ball was placed, in world metres."""
         self._state: BeerPongState | None = None
@@ -544,6 +554,41 @@ class BeerPongTask:
         if self._place_home is not None:
             self._place_home(model, data)
 
+    def restore_fallen_cups(self, model: object, data: object) -> tuple[str, ...]:
+        """Put active cups that fell over or off the table back upright at their rack positions.
+
+        A previous throw can knock a cup over or off the table, leaving a target the autopilot can
+        no longer score. Restoring it between throws keeps the remaining rack playable. Scored and
+        parked cups are not active and are left alone.
+
+        Returns:
+            The cup bodies restored, in rack order.
+        """
+        import mujoco  # noqa: PLC0415
+
+        restored: list[str] = []
+        for name in self._active:
+            body = _body(model, name)
+            rotation = np.asarray(data.xmat[body], dtype=np.float64).reshape(3, 3)
+            upright = float(rotation[2, 2])
+            height = float(data.xpos[body][2])
+            if upright >= _CUP_UPRIGHT_MIN_COS and height >= CUP_FALLEN_MIN_Z:
+                continue
+            index = CUP_BODIES.index(name)
+            x, y = self.cup_positions[index]
+            _set_free_pose(model, data, f"{name}:joint", (x, y, 0.0))
+            self._entered[name] = False
+            self._previous_local.pop(name, None)
+            if self._pending_cup == name:
+                self._pending_cup = None
+                self._pending_since = None
+            restored.append(name)
+        if restored:
+            self.restored_cups += len(restored)
+            mujoco.mj_forward(model, data)
+            logger.info("Beer pong: restored {} fallen cup(s): {}", len(restored), ", ".join(restored))
+        return tuple(restored)
+
     def __call__(self, model: object, data: object, rng: np.random.Generator) -> None:
         """Full reset: table and visual, arm home, ten upright cups, fresh ball and a cleared score."""
         import mujoco  # noqa: PLC0415
@@ -585,6 +630,7 @@ class BeerPongTask:
         self._pending_since = None
         self._pending_removed_cup = None
         self.last_scored_cup = None
+        self.restored_cups = 0
         self.score = 0
         self.throws = 0
         self._state = None
@@ -599,6 +645,7 @@ class BeerPongTask:
 
         if rng is not None:
             self._rng = rng
+        self.restore_fallen_cups(model, data)
         self._place_ball(model, data)
         mujoco.mj_forward(model, data)
 
@@ -744,6 +791,7 @@ class BeerPongTask:
         _set_free_pose(model, data, f"{name}:joint", CUP_REMOVED_POSITIONS[index])
 
     def _spawn_or_park_ball(self, model: object, data: object) -> None:
+        self.restore_fallen_cups(model, data)
         if self._active:
             self._place_ball(model, data)
         else:
@@ -767,6 +815,7 @@ class BeerPongTask:
             "throws": self.throws,
             "cups_remaining": len(self._active),
             "game_complete": self.game_complete,
+            "restored_cups": self.restored_cups,
             "state": state.as_dict() if state is not None else None,
         }
 
@@ -869,6 +918,8 @@ __all__ = [
     "CUP_BODIES",
     "CUP_COUNT",
     "CUP_DIAMETER",
+    "CUP_FALLEN_MIN_Z",
+    "CUP_FALLEN_TILT_DEG",
     "CUP_HEIGHT",
     "CUP_INNER_BASE_RADIUS",
     "CUP_INNER_TOP_RADIUS",

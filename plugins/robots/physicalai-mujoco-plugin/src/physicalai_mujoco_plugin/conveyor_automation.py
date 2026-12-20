@@ -70,6 +70,8 @@ EPISODE_LIMIT_S = {"conveyor": 300.0, "bucket_sort": 120.0, "beer_pong": 300.0}
 BEER_PONG_REMOVAL_SETTLE_S = 1.0
 """Wall seconds after a beer-pong episode ends before moving a scored cup away when no next episode starts.
 Long enough for Studio to save the finished episode, so the cup never disappears in its recording."""
+BEER_PONG_MAX_RETRIES = 10
+"""Consecutive failed beer-pong throws on the same rack before the next episode resets to a fresh rack."""
 
 StuckStartState = Literal["planning", "moving", "ready", "disturbed", "unavailable"]
 """``planning`` the move (on its own thread; not counted against the timeout); ``moving`` to the stuck pose;
@@ -160,6 +162,8 @@ class ConveyorAutomation:
         self._beer_pong_episode: BeerPongEpisode | None = None
         self._beer_pong_demo: BeerPongDemonstrator | None = None
         self._beer_pong_pending_since: float | None = None
+        self._beer_pong_failed_throws = 0
+        self._beer_pong_reset_count: int | None = None
         self._bucket_demo: BucketSortDemonstrator | None = None
         """The bucket_sort scene's demonstrator, which episode options and stuck starts reach."""
         self._max_attempts = DEFAULT_MAX_ATTEMPTS
@@ -276,6 +280,8 @@ class ConveyorAutomation:
         self._beer_pong_task = beer_pong_task if model is not None and conveyor is None else None
         self._beer_pong_episode = None
         self._beer_pong_pending_since = None
+        self._beer_pong_failed_throws = 0
+        self._beer_pong_reset_count = self._beer_pong_task.reset_count if self._beer_pong_task is not None else None
         return conveyor
 
     def bind_beer_pong_episode(self, episode: BeerPongEpisode | None) -> None:
@@ -313,6 +319,9 @@ class ConveyorAutomation:
         """
         self.autopilot.reset()
         self._stuck = None
+        if self._beer_pong_task is not None:
+            self._beer_pong_failed_throws = 0
+            self._beer_pong_reset_count = self._beer_pong_task.reset_count
         expected, self._expect_reset = self._expect_reset, False
         if self._applied is None:
             return
@@ -393,6 +402,7 @@ class ConveyorAutomation:
         """
         if self._bucket_demo is not None:
             self._bucket_demo.reap()  # a plan cancelled while the autopilot is off is never stepped
+        self._sync_beer_pong_rack()
         step = self._episode_tick(model, data, dt, arm_targets)
         applied = self._applied
         if applied is not None and applied.stage == "positioning":
@@ -463,6 +473,11 @@ class ConveyorAutomation:
         if ended is None:
             return self.book.may_step(applied.episode_id)
         outcome, clean, reason = ended
+        if self._beer_pong_task is not None:
+            if outcome == "success":
+                self._beer_pong_failed_throws = 0
+            elif outcome == "failure":
+                self._beer_pong_failed_throws += 1
         self.book.latch(applied.episode_id, outcome, clean=clean, reason=reason)
         self._finish()
         return False
@@ -501,13 +516,25 @@ class ConveyorAutomation:
             demo = self._beer_pong_demo
             task.set_defer_removal(True)  # keep this episode's scored cup on camera until it ends
             self._beer_pong_pending_since = None
-            if task.game_complete or demo is None or not demo.awaiting_throw:
+            if (
+                task.game_complete
+                or demo is None
+                or not demo.awaiting_throw
+                or self._beer_pong_failed_throws >= BEER_PONG_MAX_RETRIES
+            ):
+                if self._beer_pong_failed_throws:
+                    logger.info(
+                        "Beer pong: {} failed throw(s) on this rack; resetting to a fresh rack",
+                        self._beer_pong_failed_throws,
+                    )
+                self._beer_pong_failed_throws = 0
                 applied.score_before = 0  # the reset below starts a fresh rack
                 applied.generation = (id(task), task.reset_count)
                 self._episode_reset = True  # reset to a fresh rack before this episode
             else:
                 # The previous episode's scored cup leaves the table while Studio is not recording
                 # this new episode, and its fresh ball is ready before the episode starts.
+                task.restore_fallen_cups(model, data)
                 task.finalize_scored_cup(model, data)
                 applied.score_before = task.score
                 applied.generation = None  # next throw on the same rack; no scene reset
@@ -517,6 +544,13 @@ class ConveyorAutomation:
             applied.generation = (id(task), task.reset_count) if task is not None else None
             self._episode_reset = True  # the robot resets the scene at the end of this tick
         return applied
+
+    def _sync_beer_pong_rack(self) -> None:
+        """Forget failed-throw counts when a direct scene reset changed the rack generation."""
+        task = self._beer_pong_task
+        if task is not None and task.reset_count != self._beer_pong_reset_count:
+            self._beer_pong_reset_count = task.reset_count
+            self._beer_pong_failed_throws = 0
 
     def _finish(self) -> None:
         """Give back the scene settings from before the episode: autopilot off, feed and resets as they were.
